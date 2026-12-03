@@ -14,20 +14,19 @@ build provenance and artifact digests through an independent trusted channel
 when that threat matters. There is no authoritative challenge backend.
 
 Private keys and wallet secrets belong in the native CLI or external wallet.
-This app has no private-key input, browser prover, proof upload, analytics or
+This app has no private-key input, proof upload, analytics or
 third-party script endpoint. Local history is opt-in, bounded and origin-local;
 it retains requests and check markers, never proof payloads. Other code on the
 same origin can access browser storage. Device time is untrusted, and local
 history is not global replay prevention.
 
-Signature-enabled builds also create v3 requests and inspect/verify public v3
-proofs. Users explicitly select the mode and P2PKH/P2WPKH signing kind, then
+Signature-enabled builds create v4 requests and generate and verify public v4
+proofs. Users select the P2PKH/P2WPKH signing kind, then
 retain the exact expected `.qpr`. Context-only expectations cannot qualify a
 signature proof. Native CLI v3 `inspect` remains unsupported; browser metadata
 inspection is a separate operation and does not establish cryptography.
 Private `.qpa` receipt magic is rejected locally regardless of filename, before
-provider requests or history persistence. Real receipts, native proving and
-wallet RPC never belong in this browser workflow.
+provider requests or history persistence. Only the proving page accepts a wallet signature. It gives that signature to a disposable local worker and sends no prover inputs to an explorer. A compromised origin could capture it and prove the same request. The app does not save it to local history.
 
 ## Inputs and runtime capabilities
 
@@ -44,9 +43,9 @@ preopen, socket, environment or process capability exists. Descriptor 2 is a
 bounded 64 KiB diagnostic sink; close/seek never grant access. Memory ranges and
 iovec counts are checked; entropy failures clear the requested region and fail
 closed. WebCrypto supplies randomness, and browser clocks are observations.
-The explicit ABI v2 export allowlist contains request creation, inspection and
+The explicit ABI v3 export allowlist contains request creation, inspection and
 staged verification, allocation/result/error/reset operations and a smoke check;
-there is no prover or key-handling export. Workers terminate after operations,
+the signing-material and prover exports derive the message and circuit from a v4 request. Workers terminate after operations,
 on cancellation or deadline; trapped workers must be recreated.
 
 WASM downloads are same-origin, credential-free and limited to 8 MiB while

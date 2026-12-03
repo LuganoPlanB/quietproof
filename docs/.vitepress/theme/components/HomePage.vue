@@ -113,7 +113,7 @@
               <dd>
                 PoKC uses one 32-byte spend key matching the shared key hash. PoSC uses a
                 private wallet signature receipt for the exact request. Both stay local;
-                wallet signing and proof generation happen outside the browser.
+                sign in your wallet, then generate the PoSC proof in your browser.
               </dd>
             </div>
             <div>

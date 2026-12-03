@@ -23,7 +23,7 @@ export function verificationHarness({ change, respond, invalid = false, policyEr
       const common = { id: message.id, type: 'result', operationId: 2, contextId: 1,
         policy: 'matched', authorizes: false, explorer: 'unavailable', totalSats: '0' };
       let result;
-      if (message.type === 'initialize') result = { ...common, type: 'ready', abiVersion: 2 };
+      if (message.type === 'initialize') result = { ...common, type: 'ready', abiVersion: 3 };
       else if (message.type === 'prepare') result = policyError ? { ...common, type: 'error', name: 'PolicyError' }
         : { ...common, phase: 'prepared', phaseToken: '2:1:prepared', cryptography: 'not_checked' };
       else if (message.type === 'verify') result = { ...common, phase: invalid ? 'finished' : 'verified',

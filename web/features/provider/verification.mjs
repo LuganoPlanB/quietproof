@@ -1,6 +1,6 @@
 // Feature-private orchestration. Only setupProvider wires this entry point.
 import { createOperation, fail, hash, integer, status, LIMITS } from './esplora.mjs';
-import { encodePolicy, MAX_ENVELOPE_BYTES } from '../../wasm/codec.mjs';
+import { WASM_ABI_VERSION, encodePolicy, MAX_ENVELOPE_BYTES } from '../../wasm/codec.mjs';
 import { unsupportedArtifactError } from '../../wasm/errors.mjs';
 
 function script(claim) {
@@ -94,7 +94,7 @@ export function createVerification({ provider, config, fetcher, timeoutMs, worke
     try {
       progress('initializing'); worker = workerFactory();
       const ready = await call('initialize', { bytes: owned.wasmBytes }, [owned.wasmBytes]);
-      if (ready.type !== 'ready' || ready.abiVersion !== 2) fail('invalid_worker');
+      if (ready.type !== 'ready' || ready.abiVersion !== WASM_ABI_VERSION) fail('invalid_worker');
       progress('preparing');
       const prepared = await call('prepare', { bytes: owned.proof, policy: expected }, [owned.proof]);
       if (prepared.phase !== 'prepared' || prepared.policy !== 'matched' || prepared.cryptography !== 'not_checked') fail('invalid_worker');

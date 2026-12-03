@@ -12,10 +12,8 @@ import wasmUrl from 'virtual:quietproof-wasm';
 
 <ClientOnly><RequestForm :wasm-url="wasmUrl" /></ClientOnly>
 
-When the external prover returns a .qpf, [verify the proof](./verify) with your retained expected .qpr. Choose offline cryptography or explicitly request fresh explorer observations. Inspection alone does not check cryptography.
+Keep the original request. The signer can [generate a proof](./prove) from a copy and their wallet signature. When they return the public .qpf, [verify the proof](./verify) with your retained .qpr.
 
-Follow the [browser request and verifier guide](./guide/browser-tool) for the
-download, external CLI/wallet proving and independent-expectation handoff.
 See the [auditor workflow](./guide/auditor-workflow) and [limits and trust](./limitations)
 before relying on a proof.
 

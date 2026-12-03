@@ -10,7 +10,7 @@ Use these guides to move from the concept to a testable workflow.
 ## Use the browser tool
 
 [Browser request and verifier](/guide/browser-tool) walks through a public
-request, external CLI/wallet proving, independent expected policy and separate
+request, local browser proving from a wallet signature, independent expected policy and separate
 cryptography/explorer results. Private keys stay outside the browser. Mainnet
 and signet are supported; the static tool supplies no acceptance backend.
 

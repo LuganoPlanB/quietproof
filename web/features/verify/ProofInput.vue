@@ -1,5 +1,4 @@
 <script setup>
-import { WEBSITE_POKC_ENABLED } from '../../proof-modes.mjs';
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import { setupProofInput } from './input.mjs';
 import { setupProvider } from '../provider/discovery.mjs';
@@ -7,14 +6,13 @@ import { phaseLabel, failureResult, observationReasons, claimDetails, fundsEvide
 import { probeProofCapabilities } from '../../wasm/capabilities.mjs';
 import LocalHistory from '../history/LocalHistory.vue';
 const props = defineProps({ wasmUrl: { type: String, required: true } });
-const proof = ref(null), request = ref(null), mode = ref('request');
-const network = ref(''), verifier = ref(''), purpose = ref(''), message = ref(''), confirmed = ref(false);
+const proof = ref(null), request = ref(null);
 const result = ref(null), state = ref('idle'), error = ref(''), ready = ref(false);
 const selectedNetwork = ref(''), online = ref(false), minConfirmations = ref('1'), minimumTotalSats = ref('0'), maxAge = ref('300');
 const verification = ref(null), progress = ref(null), now = ref(Date.now()), startedAt = ref(null);
 const history = ref(null), savedRequest = ref(null), expectedInput = ref(null), repeat = ref(false);
 const resultsHeading = ref(null), verifyButton = ref(null), inspectButton = ref(null);
-const proofMode = ref('signature-possession'), capabilities = ref({ signaturePossession: false });
+const capabilities = ref({ signaturePossession: false });
 const capabilityState = ref('unknown'), capabilityError = ref('');
 const inspectedClaim = computed(() => claimDetails(result.value?.metadata));
 const verifiedClaim = computed(() => claimDetails(verification.value?.metadata));
@@ -48,15 +46,12 @@ function invalidate() {
   startedAt.value = null; state.value = 'idle'; error.value = '';
   repeat.value = false;
 }
-watch([proof, request, mode, network, verifier, purpose, message, confirmed, selectedNetwork, online, minConfirmations, minimumTotalSats, maxAge, proofMode], invalidate, { flush: 'sync' });
-watch(proofMode, selected => { if (selected === 'signature-possession') mode.value = 'request'; }, { flush: 'sync' });
-watch([network, verifier, purpose, message], () => { confirmed.value = false; }, { flush: 'sync' });
+watch([proof, request, selectedNetwork, online, minConfirmations, minimumTotalSats, maxAge], invalidate, { flush: 'sync' });
 async function inspect() {
   invalidate(); const current = generation; state.value = 'loading';
   try {
     const imported = await tools.inspect({ proof: proof.value, request: request.value,
-      options: { mode: mode.value, proofMode: proofMode.value, network: network.value, verifier: verifier.value,
-        purpose: purpose.value, message: message.value, confirmed: confirmed.value } });
+      options: { mode: 'request', proofMode: 'signature-possession' } });
     if (current !== generation) return;
     result.value = imported; state.value = 'inspected';
     if (imported.capabilities) { capabilities.value = imported.capabilities; capabilityState.value = 'ready'; }
@@ -75,7 +70,7 @@ async function focusResults(current) {
 }
 function chooseSaved(row) {
   if (expectedInput.value) expectedInput.value.value = '';
-  mode.value = 'request'; request.value = new File([row.bytes], row.name, { type: 'application/octet-stream' });
+  request.value = new File([row.bytes], row.name, { type: 'application/octet-stream' });
   savedRequest.value = row;
 }
 function historyReset() { invalidate(); if (savedRequest.value) { request.value = null; savedRequest.value = null; } }
@@ -89,8 +84,7 @@ async function verify() {
       request.value = null; savedRequest.value = null; state.value = 'error'; error.value = 'The saved request was removed. Choose an independent expectation again.'; return;
     }
     const checked = await tools.verify({ proof: proof.value, request: request.value,
-      options: { mode: mode.value, proofMode: proofMode.value, network: network.value, verifier: verifier.value, purpose: purpose.value,
-        message: message.value, confirmed: confirmed.value, minConfirmations: minConfirmations.value,
+      options: { mode: 'request', proofMode: 'signature-possession', minConfirmations: minConfirmations.value,
         minimumTotalSats: minimumTotalSats.value, maxObservationAgeSeconds: maxAge.value },
       online: online.value, selectedNetwork: selectedNetwork.value,
       onProgress(event) { if (current === generation) progress.value = event; } });
@@ -120,7 +114,7 @@ function exportResult() {
 
 <template>
   <section class="quietproof-verify" aria-label="Import a proof">
-    <p>Import the .qpf returned by an external CLI or wallet. Private keys stay outside the browser. Files stay on this device. Inspection and offline verification make no explorer requests.</p>
+    <p>Import the .qpf returned by the prover. Private keys stay outside the browser. Files stay on this device. Inspection and offline verification make no explorer requests.</p>
     <p>Metadata is untrusted until cryptographic verification. A matching policy alone does not prove spend-key control, exclusive control, ownership or solvency.</p>
     <LocalHistory ref="history" selectable @select="chooseSaved" @reset="historyReset" />
     <form @submit.prevent="inspect">
@@ -131,44 +125,28 @@ function exportResult() {
         <p>Maximum file size: 134221889 bytes (128 MiB plus envelope). Size is checked before the file is read. Decoding runs in a disposable worker.</p>
         <p>Private .qpa authorization receipts are never proof uploads. Keep them in native wallet/prover tools; a receipt exposes the signature and public key to its holder.</p>
         <label for="qp-verify-proof-mode">Proof mode (chosen independently)</label>
-        <select id="qp-verify-proof-mode" v-model="proofMode" aria-describedby="qp-verify-mode-help">
-          <option value="signature-possession">Signature custody (PoSC · default)</option>
-          <option value="key-knowledge" :disabled="!WEBSITE_POKC_ENABLED">Private-key knowledge (PoKC · temporarily unavailable)</option>
+        <select id="qp-verify-proof-mode" value="signature-possession" aria-describedby="qp-verify-mode-help">
+          <option value="signature-possession">Signature custody (PoSC)</option>
         </select>
         <button type="button" :disabled="capabilityState === 'checking' || busy" @click="checkCapabilities">Check signature support</button>
         <p v-if="capabilityState === 'checking'" role="status">Checking the local verifier’s proof capabilities…</p>
-        <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build; PoKC is temporarily unavailable on this website.</p>
+        <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build.</p>
         <p v-if="capabilityError" role="status">{{ capabilityError }}</p>
-        <p id="qp-verify-mode-help" v-if="proofMode === 'signature-possession'">Require the independently retained expected .qpr request. This verifies knowledge of a request-bound signature, which can be delegated for that exact request. It does not prove private-key knowledge or when the signature was made. The native prover learns the signature/public key; public verifiers receive the .qpf and .qpr. Never upload the private .qpa receipt.</p>
-        <p v-else id="qp-verify-mode-help">Explicit legacy choice: private-key knowledge. Proof metadata never changes the selected mode. Checking signature support loads the local verifier and makes no explorer request.</p>
+        <p id="qp-verify-mode-help">Require the independently retained expected .qpr request. This verifies knowledge of a request-bound signature, which can be delegated for that exact request. It does not prove private-key knowledge or when the signature was made. The prover learns the signature/public key; public verifiers receive the .qpf and .qpr. Never upload the private .qpa receipt.</p>
       </fieldset>
       <fieldset>
         <legend>2. Choose independent expectations</legend>
         <label for="qp-policy">Expected policy source</label>
-        <select id="qp-policy" v-model="mode">
-          <option v-if="proofMode !== 'signature-possession'" value="none">Inspection only — no expected policy</option>
+        <select id="qp-policy" value="request">
           <option value="request">Exact expected .qpr request</option>
-          <option v-if="proofMode !== 'signature-possession'" value="explicit">Explicit expected context</option>
         </select>
         <p>Obtain the expected request or context through your own trusted channel. Proof metadata never fills these fields.</p>
-        <template v-if="mode === 'request'">
+        <div>
           <label for="qp-expected">Expected request file (.qpr)</label>
           <input id="qp-expected" ref="expectedInput" type="file" accept=".qpr" @change="chooseFile">
           <p v-if="savedRequest">Using explicitly selected local request: {{ savedRequest.name }}. Review its source; local storage is editable and is not authority.</p>
           <p>Maximum request size: 4096 bytes. The exact canonical statement, including nonce and claims, must match.</p>
-        </template>
-        <template v-if="mode === 'explicit'">
-          <label for="qp-expected-network">Expected Bitcoin network</label>
-          <select id="qp-expected-network" v-model="network"><option value="">Choose a network</option><option value="mainnet">Mainnet</option><option value="signet">Signet</option></select>
-          <label for="qp-expected-verifier">Expected verifier</label>
-          <input id="qp-expected-verifier" v-model="verifier" maxlength="256" autocomplete="off">
-          <label for="qp-expected-purpose">Expected purpose</label>
-          <select id="qp-expected-purpose" v-model="purpose"><option value="">Choose a purpose</option><option value="proof-of-control">Proof of control</option><option value="proof-of-funds">Proof of funds</option></select>
-          <label for="qp-expected-message">Expected message (empty is allowed)</label>
-          <textarea id="qp-expected-message" v-model="message" rows="3" maxlength="4096" />
-          <label class="quietproof-confirm"><input v-model="confirmed" type="checkbox"> I independently chose this context, including the exact message.</label>
-          <p>Context matching does not bind an independently retained nonce or exact set of claims. Prefer the exact .qpr when available.</p>
-        </template>
+        </div>
         <p>Policy limit: request lifetime at most 86400 seconds; device clock checks freshness. Historical snapshots and bridge authorization can be inspected but are unsupported for acceptance.</p>
       </fieldset>
       <button ref="inspectButton" type="submit" :disabled="!ready || busy">Inspect proof and policy</button>

@@ -1,3 +1,4 @@
+import { WASM_ABI_VERSION } from './codec.mjs';
 import { loadWasmAsset } from './asset.mjs';
 
 // Explicit, public capability lookup. It never receives a request, proof,
@@ -29,7 +30,7 @@ export async function probeProofCapabilities({ wasmUrl, signal, fetch: fetcher =
       worker.postMessage({ id: 1, type: 'initialize', bytes }, [bytes]);
     });
     check();
-    if (ready.type !== 'ready' || ready.abiVersion !== 2 ||
+    if (ready.type !== 'ready' || ready.abiVersion !== WASM_ABI_VERSION ||
         typeof ready.capabilities?.signaturePossession !== 'boolean' ||
         !Array.isArray(ready.capabilities?.signatureProfiles) || !ready.capabilities.signatureProfiles.length)
       throw new Error('This verifier did not report its proof capabilities.');

@@ -103,7 +103,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
       if (process.env.QUIETPROOF_SIGNATURE_MODE === '0') {
         await page.getByText('Signature possession is unavailable in this verifier build.', { exact: false }).first().waitFor();
         assert.equal(await page.getByRole('button', { name: 'Create request', exact: true }).isDisabled(), true);
-        assert.equal(await page.locator('#qp-request-proof-mode option[value="key-knowledge"]').isDisabled(), true);
+        assert.equal(await page.locator('#qp-request-proof-mode option[value="key-knowledge"]').count(), 0);
       } else {
         await page.getByRole('button', { name: 'Create request', exact: true }).click();
         await page.getByRole('region', { name: 'Canonical request preview' }).waitFor();

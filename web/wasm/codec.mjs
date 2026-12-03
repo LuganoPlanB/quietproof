@@ -1,4 +1,5 @@
 // Binary transport only: proof/request artifacts never pass through JSON/base64.
+export const WASM_ABI_VERSION = 3;
 export const MAX_ENVELOPE_BYTES = 128 * 1024 * 1024 + 4161;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', { fatal: true });

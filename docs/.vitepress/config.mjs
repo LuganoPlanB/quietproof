@@ -108,7 +108,9 @@ export default defineConfig({
     logo: { src: "/quietproof-mark.svg", alt: "QuietProof" },
     siteTitle: "QuietProof",
     nav: [
-      { text: "Create a request", link: "/request" },
+      { text: "Request", link: "/request" },
+      { text: "Prove", link: "/prove" },
+      { text: "Verify", link: "/verify" },
       { text: "What it proves", link: "/what-it-proves" },
       { text: "Use cases", link: "/use-cases" },
       { text: "Guides", link: "/guide/" },

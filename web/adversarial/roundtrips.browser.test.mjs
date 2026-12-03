@@ -109,7 +109,7 @@ async function material(name,engine,workflow,lifetime=86400) {
     await page.getByLabel('Intended verifier').fill('adversarial-roundtrip.example');
     await page.getByLabel('Purpose',{exact:true}).selectOption('proof-of-funds');
     await page.getByLabel('Message (optional').fill('Public disposable browser request/native proof/browser verification');
-    assert.equal(await page.getByLabel('Request lifetime').inputValue(),'300');
+    assert.equal(await page.getByLabel('Request lifetime').inputValue(),'900');
     await page.getByLabel('Request lifetime').fill(String(lifetime));await create.click();
     const preview=page.getByRole('region',{name:'Canonical request preview'});await preview.waitFor();
     const qpr=resolve(folder,'request.qpr'),qpf=resolve(folder,'proof.qpf');
@@ -129,7 +129,7 @@ async function material(name,engine,workflow,lifetime=86400) {
     const summary=JSON.parse(stdout);assert.equal(summary.result,'proof_created');assert(summary.proof_bytes>40*1024*1024);
     const proofBytes=await readFile(qpf);assert.equal(proofBytes.subarray(0,4).toString(),'QPE1');
     assert.deepEqual(proofBytes.subarray(9,9+proofBytes.readUInt32BE(5)),requestBytes,'Native proof embeds the exact browser download.');
-    const record={workflow,engine:name,browserVersion:browser.version(),origin,bindings,harnessSha256,defaultLifetime:300,selectedLifetime:lifetime,
+    const record={workflow,engine:name,browserVersion:browser.version(),origin,bindings,harnessSha256,defaultLifetime:900,selectedLifetime:lifetime,
       qpr,qpf,requestSha256:hash(requestBytes),proofSha256:hash(proofBytes),requestBytes:requestBytes.length,proofBytes:proofBytes.length,
       inspected,discoveryRequests:requests,publicDisposableScalars:workflow.publicDisposableScalars,inputChannel:'native CLI stdin only',
       nativeProving:{command,cwd:process.cwd(),exit:0,observedAt:startedAt,completedAt:now(),elapsedSeconds:(performance.now()-start)/1000,log,summary},

@@ -3,7 +3,7 @@
 The reactor uses the same pinned Longfellow SDK as the native build:
 `d2b0fc515f8663e38c79a28e8900ce8438e0106e`. It creates and inspects canonical requests, inspects proof metadata, and
 performs real policy-bound proof verification followed by separate explorer
-assessment. It does not export a prover. WASI SDK 34.0 is the qualified toolchain.
+assessment. It also imports wallet signatures and generates PoSC proofs in a disposable worker. WASI SDK 34.0 is the qualified toolchain.
 
 For the public workflow, start with the [browser guide](./guide/browser-tool).
 This page is for building and operating its static artifact.
@@ -61,7 +61,7 @@ No native dependency prefix is used for the reactor.
 PoSC signature support is enabled by default in `build_wasm.py`,
 `build_static.py` and `qualify_static.py`. A deliberate legacy-only build must
 pass `--no-signature-mode` consistently to the reactor and static packaging;
-its default PoSC UI reports unsupported, and explicit PoKC remains available.
+its default PoSC UI reports unsupported, and the website requires a PoSC-enabled build for the three-step workflow.
 Capability and proof-mode choices stay independent of imported file versions.
 
 ## Build and preview the complete static artifact
@@ -76,7 +76,7 @@ python3 scripts/build_static.py --sdk-source ../longfellow-zk-dyne \
 npm run docs:preview -- --host 127.0.0.1 --port 4178 --strictPort
 ```
 
-Open `http://127.0.0.1:4178/guide/browser-tool`, `/request` and `/verify`. Stop the
+Open `http://127.0.0.1:4178/guide/browser-tool`, `/request`, `/prove` and `/verify`. Stop the
 owned preview with Ctrl-C before rebuilding, then restart it. For a subpath,
 use `--base /quietproof/`, preview with `DOCS_BASE=/quietproof/` and open
 `http://127.0.0.1:4178/quietproof/request`. Keep the trailing slash. Supported base
@@ -215,8 +215,8 @@ The SDK toolchain enables wasm32 SIMD and disables C++ exceptions and RTTI.
 `scripts/inspect_wasm.mjs` compiles the artifact and checks its complete import
 and export surface. No filesystem, sockets or native CLI are linked.
 
-ABI version 2 exports allocation/free, the original 72-byte smoke operation,
-`quietproof_wasm_create_request`, `quietproof_wasm_inspect`, staged `quietproof_wasm_{prepare,verify,evaluate,reset}`, and borrowed
+ABI version 3 exports allocation/free, the original 72-byte smoke operation,
+`quietproof_wasm_create_request`, `quietproof_wasm_inspect`, `quietproof_wasm_signing_material`, `quietproof_wasm_prove`, staged `quietproof_wasm_{prepare,verify,evaluate,reset}`, and borrowed
 `quietproof_wasm_{result,error}_{data,size}` getters. Inputs must start at a live
 allocation returned by alloc; lengths must fit that allocation and the operation
 limit. Unknown/double frees are ignored, and foreign or freed input pointers are

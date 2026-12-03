@@ -67,7 +67,7 @@ for(const [name,engine] of [['chromium',chromium],['webkit',webkit]])for(const n
       await page.getByLabel('Intended verifier').fill('same-key-mixed.example');
       await page.getByLabel('Purpose',{exact:true}).selectOption('proof-of-funds');
       await page.getByLabel('Message (optional').fill('One public disposable spend key, two script kinds');
-      assert.equal(await page.getByLabel('Request lifetime').inputValue(),'300');await page.getByLabel('Request lifetime').fill('86400');await create.click();
+      assert.equal(await page.getByLabel('Request lifetime').inputValue(),'900');await page.getByLabel('Request lifetime').fill('86400');await create.click();
       await page.getByRole('region',{name:'Canonical request preview'}).waitFor();
       const qpr=stem+'.qpr',qpf=stem+'.qpf',download=page.waitForEvent('download');
       await page.getByRole('link',{name:'Download .qpr request',exact:true}).click();await(await download).saveAs(qpr);

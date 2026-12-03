@@ -37,7 +37,11 @@ struct CompressedKeySha256Witness {
     FlatSHA256Witness::transform_and_witness_message(sec.size(), sec.data(), 1,
                                                      nb, padded, &block);
     if (nb != 1 || padded[33] != 0x80 || padded[62] != 1 || padded[63] != 8) {
+#if defined(__wasi__)
+      __builtin_trap();  // A failed witness invariant invalidates the worker.
+#else
       throw std::invalid_argument("compressed SEC must hash in one SHA-256 block");
+#endif
     }
     for (size_t word = 0; word < 8; ++word) {
       for (size_t byte = 0; byte < 4; ++byte) {

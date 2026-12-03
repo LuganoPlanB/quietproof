@@ -39,15 +39,9 @@ See the [relation, C++ API, tests and benchmarks](docs/technical/p2sh-multisig.m
 This library extension does not change the existing native formats, CLI, Core
 RPC adapter, browser tool or WASM ABI.
 
-## Browser request and verification
+## Browser request, prove and verify
 
-The static website creates public `.qpr` requests and verifies externally
-generated `.qpf` files on mainnet/signet. Follow the
-[browser handoff guide](docs/guide/browser-tool.md): retain an independent
-expected request, prove in the native CLI or a compatible external wallet, then
-read cryptography, policy and explorer results separately. Private keys never
-enter the browser. Public explorer observations are trusted and non-atomic;
-the static tool supplies no authoritative acceptance or global nonce service.
+The static website offers all three steps for PoSC on mainnet and signet. Retain the original `.qpr`, sign its exact message in your wallet, then open the request and paste the wallet signature on the browser proving page. Return the resulting public `.qpf` to the verifier. Only request discovery and optional chain observations contact the explorer. See the [browser guide](docs/guide/browser-tool.md) for supported signing formats and memory requirements.
 
 Chromium/WebKit desktop qualification, substantial memory requirements, clock/
 history/privacy limits and unsupported Firefox/mobile claims are documented in
@@ -161,9 +155,7 @@ requires expected-request, chain-state and replay policy; creating a proof alone
 does not establish that acceptance.
 
 Native CLI `inspect` does not support PoSC requests/proofs; the browser's
-bounded metadata inspection is a separate capability. Only public `.qpr` and
-`.qpf` files belong in the browser: native proving, wallet RPC and private
-receipts remain native. See [state trust and privacy](docs/security.md) and
+bounded metadata inspection is a separate capability. The dedicated browser prover accepts the wallet signature locally. Wallet RPC and private receipt files are native interfaces. See [state trust and privacy](docs/security.md) and
 [measured signature resources](docs/performance.md#posc-signature-possession-measurements).
 
 ## Try an isolated legacy PoKC regtest workflow

@@ -1,3 +1,5 @@
+import { WASM_ABI_VERSION } from './codec.mjs';
+import { walletSignature } from '../features/prove/signature.mjs';
 import { instantiateReactor } from './runtime.mjs';
 
 let reactor;
@@ -16,7 +18,18 @@ self.onmessage = async ({ data }) => {
       initializing = true;
       try { reactor = await instantiateReactor(data.bytes); }
       finally { initializing = false; }
-      self.postMessage({ id, type: 'ready', abiVersion: 2, capabilities: reactor.capabilities });
+      self.postMessage({ id, type: 'ready', abiVersion: WASM_ABI_VERSION, capabilities: reactor.capabilities });
+    } else if (data.type === 'signingMaterial' || data.type === 'prove') {
+      if (!reactor?.capabilities.signaturePossession) throw new Error('PoSC support is required.');
+      const metadata = reactor.inspect(data.request, false);
+      const material = reactor.signingMaterial(data.request);
+      if (data.type === 'signingMaterial') {
+        self.postMessage({ id, type: 'result', material, metadata }, [metadata.requestBytes]);
+      } else {
+        const { signature, format } = await walletSignature(data.signature, metadata, material);
+        const bytes = reactor.prove(data.request, signature, format);
+        self.postMessage({ id, type: 'result', bytes }, [bytes]);
+      }
     } else if (data.type === 'createRequest') {
       if (!reactor) throw new Error('Worker is not initialized.');
       const bytes = reactor.createRequest(data.options);

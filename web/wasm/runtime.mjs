@@ -1,4 +1,4 @@
-import { encodeRequestOptions, decodeInspection, MAX_ENVELOPE_BYTES,
+import { WASM_ABI_VERSION, encodeRequestOptions, decodeInspection, MAX_ENVELOPE_BYTES,
   encodePolicy, encodeEvidence, decodeVerification, decodeProfileCapabilities } from './codec.mjs';
 // Minimal WASI preview1 adapter. Time is an untrusted browser observation.
 const EFAULT = 21;
@@ -7,12 +7,12 @@ const EIO = 29;
 const IMPORTS = ['clock_time_get', 'fd_close', 'fd_seek', 'fd_write', 'random_get'];
 const EXPORTS = ['_initialize', 'memory', 'quietproof_wasm_abi_version',
   'quietproof_wasm_capabilities',
-  'quietproof_wasm_profile_capabilities',
+  'quietproof_wasm_profile_capabilities', 'quietproof_wasm_signing_material',
   'quietproof_wasm_alloc', 'quietproof_wasm_free', 'quietproof_wasm_smoke',
   'quietproof_wasm_create_request', 'quietproof_wasm_inspect',
   'quietproof_wasm_result_data', 'quietproof_wasm_result_size',
   'quietproof_wasm_error_data', 'quietproof_wasm_error_size',
-  'quietproof_wasm_prepare', 'quietproof_wasm_verify',
+  'quietproof_wasm_prepare', 'quietproof_wasm_verify', 'quietproof_wasm_prove',
   'quietproof_wasm_evaluate', 'quietproof_wasm_reset'].sort();
 
 export class CapabilityError extends Error {
@@ -130,7 +130,7 @@ export async function instantiateReactor(bytes) {
     wasi_snapshot_preview1: createWasiImports(() => memory),
   });
   memory = instance.exports.memory;
-  if (instance.exports.quietproof_wasm_abi_version() !== 2)
+  if (instance.exports.quietproof_wasm_abi_version() !== WASM_ABI_VERSION)
     throw new CapabilityError('The WASM ABI version is unsupported.');
   instance.exports._initialize();
   const capabilities = instance.exports.quietproof_wasm_capabilities();
@@ -188,6 +188,16 @@ export async function instantiateReactor(bytes) {
         input(proof, MAX_ENVELOPE_BYTES, (proofPointer, proofSize) =>
           decodeVerification(output(invoke('quietproof_wasm_prepare',
             proofPointer, proofSize, policyPointer, policySize)), signatureProfiles)));
+    },
+    signingMaterial(request) {
+      const bytes = operation('quietproof_wasm_signing_material', request, 4096);
+      const [address, message] = new TextDecoder().decode(bytes).split('\n');
+      return { address, message };
+    },
+    prove(request, signature, format = 0) {
+      return input(request, 4096, (requestPointer, requestSize) =>
+        input(signature, 231, (signaturePointer, signatureSize) =>
+          output(invoke('quietproof_wasm_prove', requestPointer, requestSize, signaturePointer, signatureSize, format))));
     },
     verify(context) {
       integerContext(context);

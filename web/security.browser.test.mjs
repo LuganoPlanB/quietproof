@@ -73,7 +73,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
         await page.getByText('Signature possession is unavailable in this verifier build.', { exact: false }).first().waitFor();
         assert.equal(await create.isDisabled(), true);
         assert.equal(await page.getByLabel('Intended verifier').inputValue(), attack);
-        assert.equal(await page.locator('#qp-request-proof-mode option[value="key-knowledge"]').isDisabled(), true);
+        assert.equal(await page.locator('#qp-request-proof-mode option[value="key-knowledge"]').count(), 0);
       }
       assert.equal(await page.evaluate(() => window.__xss), 0);
       assert.deepEqual(violations, [], 'legitimate worker path runs under CSP');

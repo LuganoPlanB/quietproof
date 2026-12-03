@@ -48,7 +48,7 @@ for (const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n
           assert.match(await page.locator('.quietproof-preview').innerText(),/Signature possession/);
           await capture('default-request');
         }
-        assert.equal(await requestMode.locator('option[value="key-knowledge"]').isDisabled(),true);
+        assert.equal(await requestMode.locator('option[value="key-knowledge"]').count(),0);
         await page.goto(origin+'/verify');
         const proofMode=page.getByLabel('Proof mode (chosen independently)',{exact:true});
         await proofMode.waitFor(); assert.equal(await proofMode.inputValue(),'signature-possession');
@@ -62,7 +62,7 @@ for (const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n
         await page.getByRole('button',{name:'Inspect proof and policy',exact:true}).click();
         await page.getByRole('alert').filter({hasText:'.qpr'}).waitFor();
         await capture('missing-request');
-        assert.equal(await proofMode.locator('option[value="key-knowledge"]').isDisabled(),true);
+        assert.equal(await proofMode.locator('option[value="key-knowledge"]').count(),0);
         await proofMode.focus(); await page.keyboard.press('ArrowDown'); await page.keyboard.press('Enter');
         assert.equal(await proofMode.inputValue(),'signature-possession');
         assert.equal(await page.getByLabel('Expected policy source').locator('option').count(),1);

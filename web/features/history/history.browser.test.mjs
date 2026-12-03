@@ -137,7 +137,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
       assert.equal(explorerRequests, 0); await capture(page, name, 'request-history-off');
       await manage(page); await page.getByLabel(consentName, { exact: true }).click();
       await page.getByText('0 saved requests; 0 completed check markers.', { exact: true }).waitFor();
-      await requestForm(page, workflow); assert.equal(await page.getByLabel('Request lifetime').inputValue(), '300');
+      await requestForm(page, workflow); assert.equal(await page.getByLabel('Request lifetime').inputValue(), '900');
       await page.getByLabel('Request lifetime').fill('1800'); // Explicit test choice for native prove and repeated serialized checks.
       await page.getByRole('button', { name: 'Create request', exact: true }).click();
       await page.getByRole('region', { name: 'Canonical request preview' }).waitFor();

@@ -46,7 +46,7 @@ test('signature creation rejects a disabled initialized worker before creation, 
   const tools = setupRequest({ fetch: fetcher, workerFactory() {
     return { terminate() { terminated++; }, postMessage(data) {
       sent.push(data.type);
-      queueMicrotask(() => this.onmessage({ data: { id: data.id, type: 'ready', abiVersion: 2,
+      queueMicrotask(() => this.onmessage({ data: { id: data.id, type: 'ready', abiVersion: 3,
         capabilities: { keyKnowledge: true, signaturePossession: false } } }));
     } };
   } });

@@ -1,12 +1,12 @@
 ---
 title: Use the browser request and verifier
-description: Create a public request, prove outside the browser, then check the returned proof under independent expectations.
+description: Create a public request, generate a local browser proof, then check the returned proof under independent expectations.
 ---
 
 # Use the browser request and verifier
 
 Create a public `.qpr` request, send it to the prover, and import the returned
-`.qpf` proof. Proving happens in the native CLI or a compatible external wallet.
+`.qpf` proof. Sign in your wallet and generate the proof on the browser proving page.
 **Never enter a spend key, seed phrase, wallet password or RPC credential into
 the browser tool.**
 
@@ -44,8 +44,8 @@ can replace the verifier and results.
    confirmations and the total against your own intended claim. The explorer is
    a trusted data source here, not independently validated chain consensus.
 4. Set **Intended verifier**, **Purpose**, the exact **Message**, and **Request
-   lifetime in seconds**. The default is 300 seconds; the allowed range is
-   1–86400. Allow enough time for external proving and verification while
+   lifetime in seconds**. The browser default is 900 seconds (15 minutes); the allowed range is
+   1–86400. Allow enough time for proving and verification while
    keeping your own freshness policy short.
 5. Select **Create request**, review **Canonical request preview**, and download
    the `.qpr`. Keep your original file as the verifier's independent expectation
@@ -66,15 +66,9 @@ kind and profile. P2PKH defaults to Bitcoin Signed Message; P2WPKH to BIP322.
 Mixed-kind requests need explicit signer/profile selection. The single PoSC
 format is v4; reissue old v3 exchanges. Retain the exact downloaded request.
 See the measured [wallet/profile matrix](./sparrow#observed-compatibility).
-**Private-key knowledge (PoKC)** is temporarily disabled on the website, for
-both request creation and verification; the native CLI retains its explicit
-legacy mode. A capability-disabled build reports unsupported and never switches
-to PoKC. PoSC proves signature knowledge
-and permits same-request delegation; neither
-mode proves signing time, exclusive control or solvency. See the
-[native signature workflow](./signature-possession).
+The website uses PoSC throughout. A signature can be delegated for the same request. It does not establish exclusive control or solvency.
 
-## 2. Prove outside the browser
+## 2. Sign in your wallet and prove in the browser
 
 After creating the request, **Sign this request in your wallet** shows the
 exact 88-character message and a **Copy signing message** button. The message
@@ -97,69 +91,12 @@ public signing RPC. The explicit P2PKH BIP322 Full alternative requires native
 authorization instead; the page does not offer an incompatible `signmessage`
 command. Signature imports cannot change the request's selected procedure.
 
-The prover uses a compatible native QuietProof build; see
-[native build and isolated regtest tutorial](./getting-started). Replace the
-downloaded filename below with its actual path. The following block is the
-explicit legacy scalar workflow; use the [native PoSC workflow](./signature-possession)
-for the default request and private receipt:
-
-```sh
-build/quietproof inspect request.qpr
-build/quietproof prove --proof-mode key-knowledge --request request.qpr --output proof.qpf
-build/quietproof inspect proof.qpf
-```
-
-`inspect` shows a summary: network, statement version/script kinds, verifier,
-purpose, claim count and timestamps. It does not print every outpoint, amount,
-key fingerprint, message hash or nonce. Review those through the original
-request preview and your trusted engagement record, and confirm that the file
-is the exact request you intended before using a key. `prove` uses that file exactly;
-do not create a replacement CLI challenge or rely on CLI context defaults.
-It reads one 32-byte hexadecimal secret per distinct compressed-key hash from
-protected stdin. Interactive input disables echo. Secrets belong in protected
-input, never command arguments, environment variables, shell history, logs or
-the browser. Plain proving needs no node, RPC cookie or network connection.
-Existing output paths are never overwritten.
-
-Compatible wallet support is integration-specific. The native CLI's explicit
-[Bitcoin Roots wallet-backed mode](/operations#explicit-wallet-backed-proving)
-can use an already loaded/unlocked wallet for a request sharing one distinct
-key fingerprint. It obtains a key into the native process; it is not a browser
-wallet connector and does not guarantee complete memory erasure. Configure and unlock the trusted wallet outside
-the browser; unavailable wallet support does not trigger an export fallback.
-
-Return the `.qpf` to the verifier. The verifier should use its retained expected
-`.qpr`, not infer expectations from proof metadata or trust a replacement
-request supplied with the proof. The proof hides the spend key and does not
-newly disclose its public key; outpoints, amounts and wallet links stay public.
-
-For a signature request use the explicitly selected native wallet or private
-receipt commands in the [signature guide](./signature-possession). Native CLI
-`inspect` does not support v3 signature requests/proofs. Browser metadata
-inspection remains available but cannot establish cryptography. Never import a
-private `.qpa`; magic is rejected locally even if renamed `.qpf`.
+Open [Generate a proof](/prove) on a desktop with ample free memory. Choose the exact request, review the signer, verifier, expiry and disclosed outputs, then paste the wallet result. The prover accepts prefixed and unprefixed BIP322 Simple (P2WPKH), BIP322 Full (P2WPKH or compressed P2PKH), and compact Bitcoin Signed Message signatures for the corresponding P2PKH profile. A matching Sparrow signature JSON export is also accepted. No private key, receipt file, explorer or RPC credentials are needed. Keep this tab open until you can download the public `.qpf`. Send it to the verifier and keep the wallet signature private.
 
 ## 3. Import and choose independent expectations
 
 Open [Verify a proof](/verify) and select **Proof file (.qpf)**. The file ceiling
-is 134221889 bytes for both modes, checked before reading and enforced again by
-WASM. The native v3 format's larger theoretical bound does not raise this browser
-import ceiling. Select an
-**Expected policy source**:
-
-- **Exact expected .qpr request**: choose your independently retained request
-  (at most 4096 bytes). Canonical bytes, including nonce and exact claims, must
-  match. An explicitly selected saved local request is also editable local
-  data; review its source.
-- **Explicit expected context**: independently choose network, verifier,
-  purpose and exact message, then confirm that you chose them. This binds that
-  context but does not independently retain the nonce or exact claim set.
-  Prefer your exact `.qpr` when available.
-- **Inspection only — no expected policy**: useful for untrusted metadata, not
-  a verification policy.
-
-Signature proofs require an independently retained exact `.qpr`; explicit
-context alone does not supply their expected claims/nonce authority.
+is 134221889 bytes, checked before reading and enforced again by WASM. Choose your independently retained original request (at most 4096 bytes). Its canonical bytes, including nonce and claims, must match.
 
 **Inspect proof and policy** decodes metadata and checks the selected binding.
 The heading **Inspection only · cryptography not checked** means exactly that.
