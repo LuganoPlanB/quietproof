@@ -128,13 +128,13 @@ if(QUIETPROOF_BUILD_WASM)
     -Wl,-z,stack-size=1048576
     -Wl,--export=quietproof_wasm_abi_version
     -Wl,--export=quietproof_wasm_capabilities
-    -Wl,--export=quietproof_wasm_profile_capabilities
+    -Wl,--export=quietproof_wasm_signing_material -Wl,--export=quietproof_wasm_profile_capabilities
     -Wl,--export=quietproof_wasm_alloc -Wl,--export=quietproof_wasm_free
     -Wl,--export=quietproof_wasm_smoke
     -Wl,--export=quietproof_wasm_create_request -Wl,--export=quietproof_wasm_inspect
     -Wl,--export=quietproof_wasm_result_data -Wl,--export=quietproof_wasm_result_size
     -Wl,--export=quietproof_wasm_error_data -Wl,--export=quietproof_wasm_error_size
-    -Wl,--export=quietproof_wasm_prepare -Wl,--export=quietproof_wasm_verify
+    -Wl,--export=quietproof_wasm_prove -Wl,--export=quietproof_wasm_prepare -Wl,--export=quietproof_wasm_verify
     -Wl,--export=quietproof_wasm_evaluate -Wl,--export=quietproof_wasm_reset)
   set_target_properties(quietproof-wasm PROPERTIES OUTPUT_NAME quietproof SUFFIX ".wasm")
   install(TARGETS quietproof-wasm RUNTIME DESTINATION ${CMAKE_INSTALL_DATADIR}/quietproof/wasm)

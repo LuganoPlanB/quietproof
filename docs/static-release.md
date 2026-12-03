@@ -135,8 +135,7 @@ data and is never an authoritative acceptance or global replay record.
 
 ## Retained limits
 
-The browser supports mainnet/signet requests and verification only; proving
-and all private keys remain in the external CLI/wallet. It supplies no
+The browser creates, proves and verifies mainnet and signet PoSC requests. Wallet signing and private keys stay in the wallet. It supplies no
 challenge/acceptance backend and no authenticated or atomic chain snapshot.
 See the [operator guide](guide/browser-tool.md) for exact supported scripts,
 policy choices, privacy and clocks/history boundaries.

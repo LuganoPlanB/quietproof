@@ -250,7 +250,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]])test(`${eng
       assert(disabledOrigin,'Actual separately packaged disabled site required.');
       await page.goto(disabledOrigin+'/verify');
       assert.equal(await page.locator('#qp-verify-proof-mode').inputValue(),'signature-possession');
-      assert.equal(await page.locator('#qp-verify-proof-mode option[value="key-knowledge"]').isDisabled(),true);
+      assert.equal(await page.locator('#qp-verify-proof-mode option[value="key-knowledge"]').count(),0);
 
       const disabledStorage=await storage(page);assert.equal(disabledStorage.state?.checks.length??0,0);
       await writeFile(resolve(out,'disabled-storage.json'),JSON.stringify(disabledStorage,null,2));

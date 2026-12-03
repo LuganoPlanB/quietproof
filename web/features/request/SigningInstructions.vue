@@ -26,7 +26,7 @@ async function copy(value, label) {
       <p>Run with the wallet’s <code>bitcoin-cli</code>. Connects to localhost on the default {{ material.network }} port, {{ material.port }}, using your configured RPC authentication or local cookie. The wallet must be loaded and unlocked for signing. If more than one wallet is loaded, add <code>-rpcwallet="WALLET_NAME"</code> before <code>signmessage</code>.</p>
       <h4>Sparrow · Sign/Verify Message</h4>
       <p>Sparrow has no equivalent public signing RPC. Open <strong>Tools → Sign/Verify Message</strong>, enter the address above, paste the exact message, choose <strong>{{ material.simple ? 'BIP322 Simple' : 'Standard (Electrum)' }}</strong>, then sign and copy the signature.</p>
-      <p>Give the signature directly to your native prover as <code>{{ material.format }}</code>. Keep signatures and private authorization receipts out of this page.</p>
+      <p>Copy the resulting signature into the proving page. Keep it private.</p>
     </template>
     <template v-else>
       <h4>Bitcoin Core or Bitcoin Roots · native authorization</h4>

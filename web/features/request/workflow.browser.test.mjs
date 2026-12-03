@@ -57,7 +57,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]]) {
           await page.getByLabel('Intended verifier').fill('workflow.example');
           await page.getByLabel('Purpose', { exact: true }).selectOption('proof-of-funds');
           await page.getByLabel('Message (optional').fill('Public disposable request interoperability');
-          assert.equal(await page.getByLabel('Request lifetime').inputValue(), '300');
+          assert.equal(await page.getByLabel('Request lifetime').inputValue(), '900');
           await page.addStyleTag({ content: `html { font-size: ${16 * scale / 100}px !important; } .quietproof-request { font-size: ${16 * scale / 100}px !important; line-height: 1.6; }` });
           await create.click();
           const preview = page.getByRole('region', { name: 'Canonical request preview' }); await preview.waitFor();

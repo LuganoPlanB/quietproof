@@ -1,4 +1,5 @@
 <script setup>
+import { withBase } from 'vitepress';
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import { setupProvider } from '../provider/discovery.mjs';
 import { lookupError, selectionSummary, validateForm } from './form.mjs';
@@ -6,18 +7,17 @@ import { setupRequest, setupDownload } from './download.mjs';
 import LocalHistory from '../history/LocalHistory.vue';
 import { probeProofCapabilities } from '../../wasm/capabilities.mjs';
 import SigningInstructions from './SigningInstructions.vue';
-import { WEBSITE_POKC_ENABLED } from '../../proof-modes.mjs';
 
 const props = defineProps({ wasmUrl: { type: String, required: true } });
 
 const network = ref('mainnet'), addresses = ref(''), claims = ref([]), selected = ref([]);
-const verifier = ref(''), purpose = ref('proof-of-control'), message = ref(''), lifetime = ref('300');
+const verifier = ref(''), purpose = ref('proof-of-control'), message = ref(''), lifetime = ref('900');
 const state = ref('idle'), error = ref(''), provider = ref(null), now = ref(Date.now());
 let adapter, generation = 0, timer;
 let requestTools, download, requestGeneration = 0;
 const requestState = ref('idle'), requestError = ref(''), preview = ref(null), artifact = ref(null);
 const history = ref(null);
-const proofMode = ref('signature-possession'), signingKind = ref('');
+const signingKind = ref('');
 const signatureProfile = ref(null);
 const capabilities = ref({ signaturePossession: false }), capabilityState = ref('unknown'), capabilityError = ref('');
 let capabilityAbort;
@@ -45,8 +45,7 @@ onMounted(() => {
 });
 onUnmounted(() => { generation++; adapter?.dispose(); requestTools?.dispose(); download?.clear(); capabilityAbort?.abort(); clearInterval(timer); });
 watch(network, reset);
-watch(proofMode, mode => { if (mode === 'signature-possession' && claims.value.length && capabilityState.value !== 'ready') checkCapabilities(); });
-watch([network, addresses, selected, verifier, purpose, message, lifetime, proofMode, signingKind, signatureProfile], invalidateRequest, { deep: true, flush: 'sync' });
+watch([network, addresses, selected, verifier, purpose, message, lifetime, signingKind, signatureProfile], invalidateRequest, { deep: true, flush: 'sync' });
 watch(addresses, () => {
   // Editing an address invalidates and cancels even an already pending lookup.
   if (adapter) reset();
@@ -56,16 +55,14 @@ const summary = computed(() => selectionSummary(chosen.value));
 const signingKinds = computed(() => ['p2wpkh', 'p2pkh'].filter(kind => chosen.value.some(claim => claim.scriptKind === kind)));
 watch(signingKinds, kinds => { signingKind.value = kinds.length === 1 ? kinds[0] : ''; }, { flush: 'sync' });
 const profiles = computed(() => capabilities.value.signatureProfiles?.filter(p => p.kinds.includes(signingKind.value)) ?? []);
-watch([proofMode, signingKind, profiles], ([mode, kind], previous) => {
-  if (mode !== 'signature-possession') return;
-  if (mode !== previous?.[0] || kind !== previous?.[1] || !profiles.value.some(p => p.id === signatureProfile.value))
+watch([signingKind, profiles], ([kind], previous) => {
+  if (kind !== previous?.[0] || !profiles.value.some(p => p.id === signatureProfile.value))
     signatureProfile.value = profiles.value.find(p => p.defaults.includes(kind))?.id ?? null;
 }, { immediate: true, flush: 'sync' });
 const selectedProfile = computed(() => profiles.value.find(p => p.id === signatureProfile.value));
 const options = computed(() => ({ network: network.value, claims: chosen.value, verifier: verifier.value,
-  purpose: purpose.value, message: message.value, lifetimeSeconds: lifetime.value, proofMode: proofMode.value,
-  ...(proofMode.value === 'signature-possession' ? { signingKind: signingKind.value,
-    signatureProfile: signatureProfile.value, signatureProfileVersion: selectedProfile.value?.version } : {}) }));
+  purpose: purpose.value, message: message.value, lifetimeSeconds: lifetime.value, proofMode: 'signature-possession',
+  signingKind: signingKind.value, signatureProfile: signatureProfile.value, signatureProfileVersion: selectedProfile.value?.version }));
 const validation = computed(() => { try { validateForm(options.value, capabilityState.value === 'ready' ? capabilities.value : undefined); return ''; } catch (e) { return e.message; } });
 const expiry = computed(() => /^[1-9][0-9]*$/.test(lifetime.value) && Number(lifetime.value) <= 86400
   ? new Date(now.value + Number(lifetime.value) * 1000).toISOString() : 'Choose a valid lifetime');
@@ -75,7 +72,7 @@ function blocked(index) {
 }
 async function lookup() {
   invalidateRequest();
-  if (proofMode.value === 'signature-possession' && capabilityState.value !== 'ready') checkCapabilities();
+  if (capabilityState.value !== 'ready') checkCapabilities();
   const operation = ++generation;
   claims.value = []; selected.value = []; error.value = ''; state.value = 'loading';
   try {
@@ -115,8 +112,7 @@ async function saveRequest() {
 
 <template>
   <section class="quietproof-request" aria-label="Create a request">
-    <p v-if="proofMode === 'signature-possession'">Choose disclosed Bitcoin outputs for a request-bound signature-possession proof. Wallet signing, private receipt handling and proving stay in native tools.</p>
-    <p v-else>Choose disclosed Bitcoin outputs to request proof of spend-key control. Proving happens in the external CLI or a wallet; keep private keys there.</p>
+    <p>Choose disclosed Bitcoin outputs for a request-bound signature-possession proof. Sign the request in your wallet, then generate the proof in your browser.</p>
     <p>This static tool has no authoritative challenge service. A proof does not establish exclusive control, ownership, reserves or solvency. Key access may be shared or temporary.</p>
     <LocalHistory ref="history" @reset="invalidateRequest" />
     <form @submit.prevent="lookup">
@@ -153,17 +149,15 @@ async function saveRequest() {
     <fieldset>
       <legend>3. Set the request context</legend>
       <label for="qp-request-proof-mode">Proof mode</label>
-      <select id="qp-request-proof-mode" v-model="proofMode" aria-describedby="qp-request-mode-help">
-        <option value="signature-possession">Signature custody (PoSC · default)</option>
-        <option value="key-knowledge" :disabled="!WEBSITE_POKC_ENABLED">Private-key knowledge (PoKC · temporarily unavailable)</option>
+      <select id="qp-request-proof-mode" value="signature-possession" aria-describedby="qp-request-mode-help">
+        <option value="signature-possession">Signature custody (PoSC)</option>
       </select>
       <button type="button" :disabled="capabilityState === 'checking'" @click="checkCapabilities">Check signature support</button>
       <p v-if="capabilityState === 'checking'" role="status">Checking the local verifier’s proof capabilities…</p>
-      <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build; PoKC is temporarily unavailable on this website.</p>
+      <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build.</p>
       <p v-if="capabilityError" role="status">{{ capabilityError }}</p>
-      <p id="qp-request-mode-help" v-if="proofMode === 'signature-possession'">This requests knowledge of a signature authorizing this exact request, without proving private-key knowledge. The signature may be delegated for the same request. The native prover learns the signature and public key; the verifier receives only the public .qpf proof and .qpr request. Keep .qpa authorization receipts private and outside this page.</p>
-      <p v-else id="qp-request-mode-help">Explicit legacy choice: knowledge of the private scalar for the disclosed key fingerprint. Checking signature support loads the local verifier; it makes no explorer request.</p>
-      <template v-if="proofMode === 'signature-possession'">
+      <p id="qp-request-mode-help">This requests knowledge of a signature authorizing this exact request, without proving private-key knowledge. The signature may be delegated for the same request. The prover learns the signature and public key; the verifier receives only the public .qpf proof and .qpr request. Keep .qpa authorization receipts private and outside this page.</p>
+      <div>
         <label for="qp-signing-kind">Signing script kind</label>
         <select id="qp-signing-kind" v-model="signingKind" aria-describedby="qp-signing-kind-help">
           <option value="" disabled>Choose a signing kind</option>
@@ -175,7 +169,7 @@ async function saveRequest() {
           <option v-for="profile in profiles" :key="profile.id" :value="profile.id">{{ profile.label }}{{ profile.defaults.includes(signingKind) ? ' · default' : '' }}</option>
         </select>
         <p id="qp-signing-profile-help">{{ selectedProfile?.instructions[signingKind] || 'Check the local verifier capabilities to choose a supported procedure.' }} The selected procedure is bound into a v4 request. A signature import cannot change it.</p>
-      </template>
+      </div>
       <label for="qp-verifier">Intended verifier (up to 256 UTF-8 bytes)</label>
       <input id="qp-verifier" v-model="verifier" maxlength="256" autocomplete="off" required>
       <label for="qp-purpose">Purpose</label>
@@ -184,7 +178,7 @@ async function saveRequest() {
       <textarea id="qp-message" v-model="message" maxlength="4096" rows="3" />
       <label for="qp-lifetime">Request lifetime in seconds (1–86400)</label>
       <input id="qp-lifetime" v-model="lifetime" type="number" min="1" max="86400" step="1" required aria-describedby="qp-expiry">
-      <p id="qp-expiry">Default: 300 seconds. Estimated expiry if created now: <strong>{{ expiry }}</strong>. Your device clock is untrusted; the final request will show its committed expiry.</p>
+      <p id="qp-expiry">The default 15 minutes allows time to sign, prove and verify. Estimated expiry if created now: <strong>{{ expiry }}</strong>. Your device clock is untrusted; the final request will show its committed expiry.</p>
       <p role="status">{{ validation || 'Selection and context are ready for request creation.' }}</p>
     </fieldset>
     <button type="button" :disabled="!!validation || requestState === 'creating'" @click="createRequest">{{ preview ? 'Regenerate request' : 'Create request' }}</button>
@@ -217,12 +211,8 @@ async function saveRequest() {
       <a v-else-if="artifact" class="quietproof-download" :href="artifact.url" :download="artifact.filename">Download .qpr request</a>
       <button type="button" @click="saveRequest">Save this request locally (opt-in required)</button>
       <SigningInstructions v-if="preview.signing && !requestExpired" :key="preview.signing.message" :material="preview.signing" />
-      <h3>Prove outside the browser</h3>
-      <p v-if="preview.metadata.proofMode === 'signature-possession'">Retain this independently issued request for verification. Send a copy to the native wallet/prover through your chosen channel. Signing, private receipt handling and proving happen outside the browser. A delegated prover receives a private authorization receipt, not the private scalar.</p>
-      <p v-else>Send this request to the prover through your chosen channel. On the prover’s machine, inspect it and use the existing CLI with protected key input or a supported wallet. Private keys stay outside this page.</p>
-      <pre v-if="preview.metadata.proofMode !== 'signature-possession'"><code>quietproof inspect {{ artifact?.filename }}
-quietproof prove --proof-mode key-knowledge --request {{ artifact?.filename }} --output proof.qpf --network {{ preview.metadata.network }}</code></pre>
-      <p v-if="preview.metadata.proofMode !== 'signature-possession'">The CLI prompts for protected key input. See the auditor workflow for wallet options.</p>
+      <h3>Generate the proof</h3>
+      <p>Keep this original request for verification. The signer can open a copy on the <a :href="withBase('/prove')">proving page</a> and paste their wallet signature there.</p>
       <p>Return the resulting public .qpf proof to the verifier. The verifier must retain this exact expected .qpr independently; a request copied from the proof is not independent authority. Request creation does not check a proof or authenticate current chain state. Proof creation time does not establish signing time.</p>
     </section>
     <p>Historical snapshots and bridge authorization are unavailable in this workflow. Supported browsers: Chromium and WebKit; Firefox is unsupported and unqualified.</p>

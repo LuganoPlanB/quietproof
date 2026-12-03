@@ -16,6 +16,10 @@
 #include "quietproof/browser.h"
 #include "quietproof/browser_verifier.h"
 #include "quietproof/acceptance.h"
+#include "quietproof/bip322_import.h"
+#include "quietproof/bitcoin_message_import.h"
+#include "quietproof/signature_address.h"
+#include "poksig/prover.h"
 #include "util/crypto.h"
 
 // Compiled libc++ routines use the same overridable fatal handler.
@@ -73,7 +77,7 @@ uint32_t verification_result() {
 }
 }  // namespace
 
-extern "C" uint32_t quietproof_wasm_abi_version() { return 2; }
+extern "C" uint32_t quietproof_wasm_abi_version() { return 3; }
 // Bit zero: existing key knowledge; bit one: signature possession. Neither
 // inspection nor untrusted proof metadata can enable a compiled-out mode.
 extern "C" uint32_t quietproof_wasm_capabilities() {
@@ -137,6 +141,70 @@ extern "C" uint32_t quietproof_wasm_prepare(const uint8_t* proof, uint32_t proof
   if (!prepared)
     return fail(verification->error(), verification->unsupported() ? 5 : 4);
   return verification_result();
+}
+
+extern "C" uint32_t quietproof_wasm_signing_material(const uint8_t* input, uint32_t size) {
+  quietproof_wasm_reset();
+  if (!owned(input, size) || size > proofs::kQuietProofMaxStatementBytes) return fail("Invalid request");
+  const std::vector<uint8_t> request(input, input + size);
+  proofs::QuietProofSignatureStatementV4 statement;
+  proofs::QuietProofSignatureInputsV1 inputs;
+  if (!proofs::DecodeQuietProofSignatureStatement(request, &statement) ||
+      !proofs::DeriveQuietProofSignatureInputs(request, &inputs))
+    return fail("A supported v4 signature-custody request is required", 5);
+  const auto address = proofs::QuietProofSignatureAddress(statement);
+  result.assign(address.begin(), address.end());
+  result.push_back('\n');
+  const auto& message = inputs.profile.application_message;
+  result.insert(result.end(), message.begin(), message.end());
+  return 0;
+}
+
+// The request selects the signer, digest and circuit. Format selects only the
+// wallet transport (0 = detect, 1 = Simple, 2 = Full, 3 = compact message).
+extern "C" uint32_t quietproof_wasm_prove(const uint8_t* input, uint32_t size,
+                                          const uint8_t* wallet, uint32_t length,
+                                          uint32_t format) {
+  quietproof_wasm_reset();
+  if (!proofs::kQuietProofSignatureModeEnabled) return fail("signature_mode_disabled", 5);
+  if (!owned(input, size) || size > proofs::kQuietProofMaxStatementBytes ||
+      !owned(wallet, length) || length > 231 || format > 3) return fail("Invalid prover input");
+  const std::vector<uint8_t> request(input, input + size);
+  proofs::QuietProofSignatureStatementV4 statement;
+  if (!proofs::DecodeQuietProofSignatureStatement(request, &statement))
+    return fail("A canonical v4 signature-custody request is required");
+  uint64_t now;
+  const auto current = [&] { return realtime(&now) && now >= statement.not_before && now < statement.expires_at; };
+  if (!current()) return fail("Request is outside its validity window", 4);
+  const std::string signature(wallet, wallet + length);
+  if (!format) {
+    if (statement.signing_profile == proofs::QuietProofSigningProfile::kBitcoinMessageEcdsaV1) format = 3;
+    else if (signature.starts_with("smp")) format = 1;
+    else if (signature.starts_with("ful")) format = 2;
+    else {
+      std::vector<uint8_t> raw;
+      if (!proofs::quietproof_detail::DecodeQuietProofSignatureBase64(signature, &raw) || raw.empty())
+        return fail("Invalid wallet signature encoding");
+      // The Simple witness starts with a two-item count. Full's fixed
+      // transaction starts with version zero. Both importers validate all bytes.
+      format = raw.front() == 2 ? 1 : 2;
+    }
+  }
+  std::vector<uint8_t> receipt;
+  bool imported = format == 3 ?
+      proofs::ImportQuietProofBitcoinMessageSignature(request, signature, &receipt) :
+      proofs::ImportQuietProofBip322Signature(request, format == 1 ?
+          proofs::QuietProofBip322Format::kSimple : proofs::QuietProofBip322Format::kFull, signature, &receipt);
+  if (!imported) return fail("Wallet signature does not authorize this request and signing profile");
+  proofs::PoKSigOptionsV1 policy;
+  policy.allow_signature_possession = true;
+  proofs::PoKSigProofV1 proof;
+  proofs::PoKSigError error;
+  if (!proofs::PoKSigProveReceipt(request, receipt, &proof, policy, &error))
+    return fail(proofs::PoKSigErrorName(error));
+  if (!current()) return fail("Request expired during proving", 4);
+  result = std::move(proof.bytes);
+  return 0;
 }
 
 extern "C" uint32_t quietproof_wasm_verify(uint32_t context) {

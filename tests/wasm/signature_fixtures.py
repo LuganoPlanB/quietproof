@@ -38,7 +38,7 @@ def public_request(path):
                    not_before=number(8), expires_at=number(8), snapshot=None)
     assert number(1) == 0 and number(1) == 0  # no snapshot or extensions
     count = number(2)
-    assert count == 16
+    assert 1 <= count <= 16
     request['claims'] = [dict(txid_display=take(32).hex(), vout=number(4),
                               amount_sats=number(8), script_kind=number(1), program=take(20).hex())
                          for _ in range(count)]
@@ -81,6 +81,7 @@ def main():
         if args.request_file:
             assert not args.disabled and args.largest_only
             request = public_request(args.request_file)
+            assert len(request['claims']) == 16
             kind = request['signing_kind']
             procedure = request['profile']
             assert all(c['program'] == ref.hash160(key).hex() for c in request['claims'])

@@ -73,7 +73,7 @@ for (const [name,engine] of engines) {
         await page.goto(origin+'/request');await page.getByRole('button',{name:'Create request',exact:true}).waitFor();
         assert.equal(await page.locator('#qp-request-proof-mode').inputValue(),'signature-possession');
         assert.equal(await page.getByLabel('Purpose',{exact:true}).inputValue(),'proof-of-control');
-        assert.equal(await page.getByLabel('Request lifetime').inputValue(),'300');
+        assert.equal(await page.getByLabel('Request lifetime').inputValue(),'900');
         assert.equal(await page.locator('#qp-request-proof-mode option[value="signature-possession"]').count(),1);
         await support('#qp-request-proof-mode');assert.equal(providerCalls,0,'capability lookup makes no explorer request');
         await publicLookup(workflow);
@@ -116,7 +116,7 @@ for (const [name,engine] of engines) {
         const inspect=page.getByRole('button',{name:'Inspect proof and policy',exact:true});await inspect.waitFor();
         const proofInput=page.getByLabel('Proof file (.qpf)',{exact:true});await proofInput.setInputFiles(upload('public.qpf',proof));
         assert.equal(await page.locator('#qp-verify-proof-mode').inputValue(),'signature-possession');
-        assert.equal(await page.locator('#qp-verify-proof-mode option[value="key-knowledge"]').isDisabled(),true);
+        assert.equal(await page.locator('#qp-verify-proof-mode option[value="key-knowledge"]').count(),0);
         await proofInput.setInputFiles(upload('legacy.qpf',await readFile(new URL('../../../tests/wasm/fixtures/0.qpf',import.meta.url))));
         await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles(upload('retained.qpr',request));
         await inspect.click();await page.getByRole('alert').filter({hasText:'Proof mode does not match'}).waitFor();
@@ -269,7 +269,7 @@ for (const [name,engine] of engines) {
       assert.equal(await page.getByRole('button',{name:'Create request',exact:true}).isDisabled(),true);
       assert.equal(await mode.inputValue(),'signature-possession');
       assert.equal(await page.getByRole('link',{name:'Download .qpr request',exact:true}).count(),0);
-      assert.equal(await mode.locator('option[value="key-knowledge"]').isDisabled(),true);
+      assert.equal(await mode.locator('option[value="key-knowledge"]').count(),0);
       const before=explorerCalls;
       await page.goto(disabledOrigin+'/verify');
       const verificationMode=page.getByLabel('Proof mode (chosen independently)',{exact:true});

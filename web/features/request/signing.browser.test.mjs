@@ -41,7 +41,7 @@ for (const [engine, browserType] of engines) {
           await page.waitForURL(origin + '/request');
           const mode = page.getByLabel('Proof mode', { exact: true });
           assert.equal(await mode.inputValue(), 'signature-possession');
-          assert.equal(await mode.locator('option[value="key-knowledge"]').isDisabled(), true);
+          assert.equal(await mode.locator('option[value="key-knowledge"]').count(), 0);
           assert.equal(calls.length, 0);
           await page.getByLabel('Bitcoin network', { exact: true }).selectOption(network);
           await page.getByLabel('Bitcoin addresses').fill(workflow.claims[0].address);

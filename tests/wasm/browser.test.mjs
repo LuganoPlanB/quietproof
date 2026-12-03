@@ -175,9 +175,9 @@ test('an otherwise compatible reactor advertising a stale ABI version is rejecte
         for (let i = 0; i < count; i++) {
           const length = uleb(), bodyEnd = cursor + length;
           if (i === target - imported) {
-            if (length !== 4 || bytes[cursor] !== 0 || bytes[cursor + 1] !== 65 || bytes[cursor + 2] !== 2 || bytes[cursor + 3] !== 11)
+            if (length !== 4 || bytes[cursor] !== 0 || bytes[cursor + 1] !== 65 || bytes[cursor + 2] !== 3 || bytes[cursor + 3] !== 11)
               throw new Error('Unexpected ABI fixture body');
-            bytes[cursor + 2] = 1; patched = true;
+            bytes[cursor + 2] = 2; patched = true;
           }
           cursor = bodyEnd;
         }

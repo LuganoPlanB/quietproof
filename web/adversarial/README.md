@@ -28,7 +28,7 @@ endpoint; request discovery occurs only after its separate lookup action.
 Request generation/native inspection alone cannot satisfy this gate.
 
 The qualification explicitly selects a 86400-second request lifetime, within
-the core limit, after asserting the production default remains 300 seconds.
+the core limit, after asserting the website default is 900 seconds.
 That keeps serial proving/verification and focused reruns within the original
 validity window; it does not change production defaults or rewrite timestamps.
 The per-case JSON records native commands, UTC, artifact SHA256, exact embedding,

@@ -17,12 +17,12 @@ for (const name of ['random_get', 'clock_time_get', 'fd_write', 'fd_seek', 'fd_c
 }
 const expectedExports = ['memory', '_initialize', 'quietproof_wasm_abi_version',
   'quietproof_wasm_capabilities',
-  'quietproof_wasm_profile_capabilities',
+  'quietproof_wasm_profile_capabilities', 'quietproof_wasm_signing_material',
   'quietproof_wasm_alloc', 'quietproof_wasm_free', 'quietproof_wasm_smoke',
   'quietproof_wasm_create_request', 'quietproof_wasm_inspect',
   'quietproof_wasm_result_data', 'quietproof_wasm_result_size',
   'quietproof_wasm_error_data', 'quietproof_wasm_error_size',
-  'quietproof_wasm_prepare', 'quietproof_wasm_verify',
+  'quietproof_wasm_prepare', 'quietproof_wasm_verify', 'quietproof_wasm_prove',
   'quietproof_wasm_evaluate', 'quietproof_wasm_reset'].sort();
 assert.deepEqual(exports.map(item => item.name).sort(), expectedExports);
 
