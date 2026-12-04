@@ -27,13 +27,9 @@ concurrency:
 
 jobs:
   qualification:
-    name: ${{ matrix.signature && 'Signature' || 'Scalar' }} ${{ inputs.mode == 'full' && 'full qualification' || 'fast checks' }}
+    name: PoSC ${{ inputs.mode == 'full' && 'full qualification' || 'fast checks' }}
     runs-on: ubuntu-24.04
     timeout-minutes: ${{ inputs.mode == 'full' && 360 || 60 }}
-    strategy:
-      fail-fast: false
-      matrix:
-        signature: [false, true]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -77,7 +73,6 @@ jobs:
           cmake --build sdk-build --parallel 2
           cmake --install sdk-build
       - name: Install pinned Core32 and its test-only oracle
-        if: matrix.signature
         run: |
           python3 quietproof/scripts/install_core32.py --destination "$RUNNER_TEMP/core32"
           cmake -S "$RUNNER_TEMP/core32/source/bitcoin-32.1/src/secp256k1" -B oracle-build -G Ninja \
@@ -89,7 +84,7 @@ jobs:
           cmake --install oracle-build
       - name: Configure native RPC ON and OFF
         env:
-          SIGNATURE_MODE: ${{ matrix.signature && 'ON' || 'OFF' }}
+          SIGNATURE_MODE: 'ON'
         run: |
           for mode in ON OFF; do
             core=OFF
@@ -112,7 +107,7 @@ jobs:
           npm ci
           npx playwright install --with-deps chromium webkit
       - name: Preserve separate capability-disabled root and subpath artifacts
-        if: matrix.signature && inputs.mode == 'full'
+        if: inputs.mode == 'full'
         working-directory: quietproof
         run: |
           python3 scripts/build_static.py --sdk-source ../longfellow-zk --cross-work "$RUNNER_TEMP/wasm" --base / --no-signature-mode
@@ -120,7 +115,6 @@ jobs:
           python3 scripts/build_static.py --sdk-source ../longfellow-zk --cross-work "$RUNNER_TEMP/wasm" --base /quietproof/ --no-signature-mode
           cp -a docs/.vitepress/dist "$RUNNER_TEMP/disabled-subpath-site"
       - name: Build signature-enabled isolated WASI reactor
-        if: matrix.signature
         run: >-
           python3 quietproof/scripts/build_wasm.py --sdk-source longfellow-zk
           --work-dir "$RUNNER_TEMP/wasm-signature" --wasi-sdk "$RUNNER_TEMP/wasi-sdk" --jobs 2 --signature-mode
@@ -129,48 +123,39 @@ jobs:
         env:
           DOCS_BASE: ${{ steps.pages.outputs.base_path && format('{0}/', steps.pages.outputs.base_path) || inputs.docs_base || '/' }}
           QUALIFICATION_MODE: ${{ inputs.mode || 'smoke' }}
-          SIGNATURE_MODE: ${{ matrix.signature && 'ON' || 'OFF' }}
+          SIGNATURE_MODE: 'ON'
         run: |
-          cross="$RUNNER_TEMP/wasm"
-          options=()
-          if [[ "$SIGNATURE_MODE" == ON ]]; then
-            cross="$RUNNER_TEMP/wasm-signature"
-            options+=(--signature-mode)
-            if [[ "$QUALIFICATION_MODE" == full ]]; then
-              options+=(--disabled-site "$RUNNER_TEMP/disabled-site" --disabled-subpath-site "$RUNNER_TEMP/disabled-subpath-site")
-            fi
-          else
-            options+=(--no-signature-mode)
+          cross="$RUNNER_TEMP/wasm-signature"
+          options=(--signature-mode)
+          if [[ "$QUALIFICATION_MODE" == full ]]; then
+            options+=(--disabled-site "$RUNNER_TEMP/disabled-site" --disabled-subpath-site "$RUNNER_TEMP/disabled-subpath-site")
           fi
           python3 scripts/qualify_static.py --sdk-source ../longfellow-zk \
             --cross-work "$cross" --native-on ../native-ON --native-off ../native-OFF \
             --evidence "$RUNNER_TEMP/qualification" --base "$DOCS_BASE" --mode "$QUALIFICATION_MODE" "${options[@]}"
       - name: Cross-build separation contracts
         env:
-          SIGNATURE_MODE: ${{ matrix.signature && 'ON' || 'OFF' }}
+          SIGNATURE_MODE: 'ON'
         run: |
-          cross="$RUNNER_TEMP/wasm"
-          options=()
-          if [[ "$SIGNATURE_MODE" == ON ]]; then cross="$RUNNER_TEMP/wasm-signature"; else options+=(--no-signature-mode); fi
+          cross="$RUNNER_TEMP/wasm-signature"
           python3 quietproof/tests/cmake/wasm_build_test.py --cross-work "$cross" \
             --work "$RUNNER_TEMP/build-contracts" --native-prefix "$RUNNER_TEMP/longfellow-prefix" \
-            --wasi-sdk "$RUNNER_TEMP/wasi-sdk" "${options[@]}"
+            --wasi-sdk "$RUNNER_TEMP/wasi-sdk" --signature-mode
       - name: Signature parser and arithmetic sanitizers
-        if: matrix.signature
         run: >-
           python3 quietproof/scripts/qualify_sanitizers.py --prefix "$RUNNER_TEMP/longfellow-prefix"
           --work "$RUNNER_TEMP/sanitizers" --jobs 2
       - name: Upload smoke-checked static artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.signature && 'quietproof-static' || 'quietproof-static-key-knowledge' }}
+          name: quietproof-static
           path: quietproof/docs/.vitepress/dist
           if-no-files-found: error
       - name: Retain selected-gate evidence and explicit omissions
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.signature && 'quietproof-qualification-signature' || 'quietproof-qualification' }}
+          name: quietproof-qualification-signature
           path: |
             ${{ runner.temp }}/qualification
             ${{ runner.temp }}/build-contracts/*.log

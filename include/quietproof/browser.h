@@ -4,7 +4,6 @@
 #define QUIETPROOF_BROWSER_H_
 
 #include "quietproof/challenge.h"
-#include "quietproof/envelope.h"
 #include "quietproof/signature_challenge.h"
 #include "quietproof/signature_envelope.h"
 
@@ -96,26 +95,6 @@ inline void QuietProofBrowserProfileCapabilities(std::vector<uint8_t>* output) {
   }
 }
 
-// QWI1: envelope version u8 (0 for request), proof-created-at u64 (0 if
-// absent), circuit digest[32], circuit-version/rate/queries/proof-size u32,
-// followed by the canonical QPS1 request. Inspection never verifies a proof.
-inline bool QuietProofBrowserMetadata(const QuietProofEnvelopeV1& envelope,
-                                     bool proof, std::vector<uint8_t>* output) {
-  if (!output) return false;
-  std::vector<uint8_t> statement;
-  if (!EncodeQuietProofStatement(envelope.statement, &statement)) return false;
-  output->assign({'Q', 'W', 'I', '1', uint8_t(proof ? envelope.envelope_version : 0)});
-  QuietProofAppendU64(output, proof ? envelope.proof_created_at : 0);
-  if (proof) output->insert(output->end(), envelope.proof.circuit_digest.begin(),
-                           envelope.proof.circuit_digest.end());
-  else output->insert(output->end(), 32, 0);
-  QuietProofAppendU32(output, proof ? envelope.proof.circuit_version : 0);
-  QuietProofAppendU32(output, proof ? envelope.proof.rate : 0);
-  QuietProofAppendU32(output, proof ? envelope.proof.queries : 0);
-  QuietProofAppendU32(output, proof ? envelope.proof.bytes.size() : 0);
-  output->insert(output->end(), statement.begin(), statement.end());
-  return true;
-}
 inline bool QuietProofBrowserInspect(const std::vector<uint8_t>& bytes,
                                     bool proof, std::vector<uint8_t>* output) {
   if (!output) return false;
@@ -141,13 +120,7 @@ inline bool QuietProofBrowserInspect(const std::vector<uint8_t>& bytes,
     output->insert(output->end(), metadata.request.begin(), metadata.request.end());
     return true;
   }
-  QuietProofEnvelopeV1 envelope;
-  if (proof) {
-    if (!DecodeQuietProofEnvelope(bytes, &envelope)) return false;
-  } else if (!DecodeQuietProofStatement(bytes, &envelope.statement)) {
-    return false;
-  }
-  return QuietProofBrowserMetadata(envelope, proof, output);
+  return false;
 }
 }  // namespace proofs
 #endif

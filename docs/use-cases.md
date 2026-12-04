@@ -19,9 +19,8 @@ The public proof can be checked without publishing the compressed public keys
 or spending the claimed outputs. Native PoSC signing uses fixed synthetic
 BIP322 virtual transactions; it does not fund or broadcast a transaction.
 
-Default PoSC permits delegated signature custody and does not prove private-key
-knowledge, signing time or exclusive control. Explicit PoKC has a separate
-key-knowledge relation. A complete proof of reserves must also address liabilities, asset completeness, valuation, and the possibility of shared or borrowed key access.
+PoSC permits delegated signature custody and does not prove private-key
+knowledge, signing time or exclusive control. A complete proof of reserves must also address liabilities, asset completeness, valuation, and the possibility of shared or borrowed key access.
 
 ### Auditor-to-custodian challenges
 
@@ -53,7 +52,7 @@ A marketplace may ask a seller to prove control of a disclosed bond UTXO, or ask
 
 ## Separate proofs in application workflows
 
-Applications checking funds under different keys can request and verify a separate proof for each key. The application must define how those requests and acceptance decisions relate. Neither signature custody nor key knowledge establishes a common person or organization.
+Applications checking funds under different keys can request and verify a separate proof for each key. The application must define how those requests and acceptance decisions relate. Signature custody alone cannot establish a common person or organization.
 
 ## Collaborative Bitcoin protocols
 
@@ -69,7 +68,7 @@ QuietProof itself is not a Lightning protocol and proves no off-chain balance or
 
 ### Escrow and bridge preflight
 
-An application can use key-control evidence as one input to an escrow or bridge decision. A valid QuietProof never proves that bitcoin is locked, that destination-chain state is final, or that one-time issuance occurred. Those remain separate, mandatory controls.
+An application can use signature-custody evidence as one input to an escrow or bridge decision. A valid QuietProof never proves that bitcoin is locked, that destination-chain state is final, or that one-time issuance occurred. Those remain separate, mandatory controls.
 
 ## Voluntary redemption on a post-quantum Bitcoin fork
 
@@ -85,8 +84,8 @@ This is a proposed use. If the old public key is already exposed, a claim cannot
 
 V1 works with disclosed outputs and disclosed values. It could become one part of a later system that proves richer private statements:
 
-1. Key knowledge for a known compressed-key hash.
-2. Key knowledge plus membership in a committed UTXO set.
+1. A valid signature for a known compressed-key hash.
+2. Signature custody plus membership in a committed UTXO set.
 3. A hidden UTXO controlled by the prover.
 4. Hidden aggregate value meeting a threshold.
 5. Private solvency or credit credentials.

@@ -131,8 +131,7 @@ with `DOCS_BASE=/quietproof/`, and set
 `QUIETPROOF_WEBKIT_EXECUTABLE` selects the qualified local WebKit launcher.
 Firefox is unsupported and unqualified. Resource/accessibility qualification
 and full adversarial round trips are separate gates from these input checks.
-Current scalar/signature desktop measurements, ON/OFF lifecycles and their
-source/module hashes are in the [performance record](./performance#signature-possession-measurements).
+Desktop signature-proof measurements and the corresponding build identifiers are in the [performance record](./performance#posc-signature-possession-measurements).
 The original L5.3 integrated malicious fresh-proof/advice attacks remain
 user-waived, unexecuted and unqualified; browser checks do not fill that gap.
 Repository 200% text-size captures are not browser page zoom or physical-mobile

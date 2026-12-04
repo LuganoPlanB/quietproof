@@ -47,7 +47,7 @@ WalletSessionResult RunSignatureSession(const SignatureJob& job,
     if (canceled()) { result.status = WalletSessionStatus::Canceled; return false; }
     if (!job.request || !job.request->signature ||
         RequestWindowAt(*job.request,clock()) != RequestWindow::Valid) {
-      fail("PoSC requires a valid signature-custody request; select legacy PoKC explicitly for v1/v2"); return false;
+      fail("A valid v4 signature-custody request is required"); return false;
     }
     return true;
   };

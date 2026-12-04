@@ -31,7 +31,7 @@ int main(int argc, char** argv) {
         std::cout << "Quietproof native prover\n"
                      "  --theme light|dark  --width 400..4096  --height 640..4096\n"
                      "  --font-scale 1|1.25|1.5|2  --builtin-font\n"
-                     "  --proof-mode signature-possession|key-knowledge (default: signature-possession)\n"
+                     "  --proof-mode signature-possession\n"
                      "  --receipt-input private-receipt.qpa (native only; proving needs approval)\n"
                      "  --settings  --request request-file\n"
                      "  --smoke-test [--screenshot output.bmp] [--pixel-scale 1|2]\n"
@@ -56,8 +56,7 @@ int main(int argc, char** argv) {
         options.font_override = true;
       } else if (arg == "--proof-mode") {
         const auto mode = value();
-        if (mode != "signature-possession" && mode != "key-knowledge") throw std::runtime_error("Unsupported proof mode");
-        options.signature_mode = mode == "signature-possession";
+        if (mode != "signature-possession") throw std::runtime_error("Unsupported proof mode");
       } else if (arg == "--receipt-input") {
         options.receipt = value();
       } else if (arg == "--smoke-test") {

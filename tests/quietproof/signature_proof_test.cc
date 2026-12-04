@@ -147,10 +147,6 @@ void Run(const nlohmann::json& fixture, const std::filesystem::path& directory, 
     Reject(request, bad, PoKSigError::kMalformedStatement);
     bad.bytes.resize(kQuietProofSignatureMaxEnvelopeBytes+1); Reject(request, bad, PoKSigError::kMalformedStatement);
     bad.bytes = receipt; Reject(request, bad, PoKSigError::kPrivateReceiptInput);
-    unsigned callbacks = 0;
-    QuietProofVerifierConfig old; old.supports=[&](const auto&){++callbacks;return true;};
-    old.verify_proof=[&](const auto&){++callbacks;return true;};
-    Check(VerifyQuietProof(proof.bytes, old).result == QuietProofVerifyResult::kUnsupported && callbacks == 0, "old verifier default changed");
     std::cout << "proof " << name << " verified=1 proof_bytes=" << metadata.proof_size
               << " envelope_bytes=" << proof.bytes.size() << std::endl;
   }

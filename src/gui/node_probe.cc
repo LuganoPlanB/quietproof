@@ -18,7 +18,7 @@ std::optional<proofs::BitcoinRpcKeyMatch> MatchRequest(const LoadedRequest& requ
   return match;
 }
 bool NodeProbeResult::Eligible(const proofs::BitcoinRpcWalletProbe& wallet) const {
-  return complete && probe.network_matches == true && probe.export_address_key == true &&
+  return complete && probe.network_matches == true &&
       wallet.private_keys_enabled == true && wallet.descriptor_wallet == true && wallet.external_signer == false &&
       wallet.error.code == proofs::BitcoinRpcErrorCode::kNone &&
       (!has_request || (supported_request && wallet.request_matches == true));
@@ -38,8 +38,6 @@ std::string NodeProbeResult::Message() const {
   }
   if (probe.network_matches != true) return "Wrong node network. Select a node matching the request.";
   if (probe.syncing == true) return "Node is syncing. Wait for initial block download to finish, then test again.";
-  if (probe.export_address_key != true)
-    return "Proving unsupported: exportaddresskey is absent. Use compatible Roots. Full Core proving is deferred.";
   if (has_request && !supported_request) return "Request needs unsupported or multiple distinct keys. Proving is unavailable.";
   if (!selected_wallet) {
     const auto eligible = std::count_if(probe.wallets.begin(),probe.wallets.end(),[&](const auto& wallet) { return Eligible(wallet); });

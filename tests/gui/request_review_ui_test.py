@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='quietproof-review-') as temporary:
         script = artifacts / (name + '.events')
         script.write_text('\n'.join(events))
         image = artifacts / (name + '.bmp')
-        result = subprocess.run([str(executable),'--proof-mode','key-knowledge', '--smoke-test', '--request', str(fixtures / fixture),
+        result = subprocess.run([str(executable), '--smoke-test', '--request', str(fixtures / fixture),
                                  '--test-now', str(now), '--test-events', str(script),
                                  '--screenshot', str(image), *map(str, args)],
                                 capture_output=True, text=True, env=environment, timeout=10)
@@ -49,12 +49,12 @@ with tempfile.TemporaryDirectory(prefix='quietproof-review-') as temporary:
         args = ['--theme', theme, '--width', width, '--height', height,
                 '--font-scale', scale, '--pixel-scale', str(density)]
         state, _, _ = run(name, args, expand if screen == 'expanded' else [])
-        assert state == (2, 'valid', screen == 'expanded', 2), (name, state)
+        assert state == (4, 'valid', screen == 'expanded', 2), (name, state)
 
     for theme in ('light', 'dark'):
         args = ['--theme', theme, '--width', 400, '--height', 640, '--font-scale', '1.5']
         baseline, expected, _ = run(f'{theme}-baseline', args)
-        for fixture in ('long.qpr', 'directional.qpr', 'bridge.qpr'):
+        for fixture in ('long.qpr', 'directional.qpr'):
             state, controls, _ = run(f'{theme}-{fixture}', args, fixture=fixture)
             assert state == baseline
             assert controls.keys() == expected.keys(), (fixture, controls.keys())
@@ -81,9 +81,9 @@ with tempfile.TemporaryDirectory(prefix='quietproof-review-') as temporary:
         state, _, _ = run(f'boundary-{now}', fixture='boundaries.qpr', now=now)
         assert state[1] == window, (now, state)
     state, _, _ = run('v1', fixture='review-v1.qpr')
-    assert state == (1, 'valid', 0, 2)
+    assert state == (4, 'valid', 0, 2)
     state, _, _ = run('replace-resets-expanded', events=expand + ['drop ' + str(fixtures / 'review-v1.qpr')], revision=2)
-    assert state == (1, 'valid', 0, 2)
+    assert state == (4, 'valid', 0, 2)
     _, controls, output = run('chooser-then-node', events=['tab'] * 4 + ['enter'] + ['backtab'] * 3 + ['enter'])
     assert 'view=node' in output and 10 in controls
 

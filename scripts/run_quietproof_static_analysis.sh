@@ -32,11 +32,10 @@ require_tool cppcheck
 require_tool shellcheck
 
 readonly checks='clang-analyzer-*,bugprone-*,performance-*,-bugprone-easily-swappable-parameters,-bugprone-reserved-identifier'
-readonly header_filter="^${PROJECT_ROOT}/(include/(quietproof|pokc|circuit)|src|tests)/"
+readonly header_filter="^${PROJECT_ROOT}/(include/(quietproof|poksig|circuit)|src|tests)/"
 readonly translation_units=(
-  tests/quietproof/protocol_test.cc
-  tests/quietproof/integration_test.cc
-  tests/quietproof/pokc_sage_vector_test.cc
+  tests/quietproof/signature_statement_test.cc
+  tests/quietproof/signature_verifier_test.cc
   src/quietproof_main.cc
 )
 
@@ -71,14 +70,12 @@ cppcheck \
   --error-exitcode=1 \
   -I"${base_include}" -Iinclude \
   include/quietproof/statement.h \
-  include/quietproof/envelope.h \
+  include/quietproof/signature_envelope.h \
   include/quietproof/chain_state.h \
   include/quietproof/bitcoin_core.h \
   include/quietproof/nonce_store.h \
   include/quietproof/verifier.h \
   src/quietproof_main.cc
 
-shellcheck tests/quietproof/cli_test.sh \
-  scripts/run_pokc_sage.sh \
-  scripts/run_quietproof_static_analysis.sh
+shellcheck scripts/run_quietproof_static_analysis.sh
 printf 'QuietProof static analysis passed\n'

@@ -21,7 +21,7 @@ const load=async name=>{
   assert(BigInt(metadata.expiresAt)>BigInt(Math.floor(Date.now()/1000)+3600));
   return {name,proof,request,metadata,proofSha256:hash(proof),requestSha256:hash(request)};
 };
-const legacy=await load('one-key'),signature=signatureMode?await load('signature-max16'):null;
+const signature = await load('signature-max16');
 if(signature)assert.equal(signature.metadata.claims.length,16);
 const layouts=[[390,844,100],[390,844,200],[1280,800,100],[1280,800,200]];
 const upload=(name,buffer)=>({name,buffer,mimeType:'application/octet-stream'});
@@ -48,7 +48,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]])test(`${eng
   const browser=await type.launch({headless:true,...(engine==='webkit'&&process.env.QUIETPROOF_WEBKIT_EXECUTABLE?
     {executablePath:process.env.QUIETPROOF_WEBKIT_EXECUTABLE}:{})});
   const out=resolve(directory,engine);await mkdir(out,{recursive:true});
-  const records=[],screens=[],historyScreens=[],requests=[],errors=[];let page,context,mode='lookup',tipReads=0,active=signature??legacy;
+  const records=[],screens=[],historyScreens=[],requests=[],errors=[];let page,context,mode='lookup',tipReads=0,active=signature;
   const position=locator=>locator.evaluate(element=>scrollTo(0,Math.max(0,scrollY+element.getBoundingClientRect().top-96)));
   async function capture(state){
     for(const [width,height,scale] of layouts){
@@ -100,11 +100,7 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]])test(`${eng
   }
   async function importProof(site,fixture){
     active=fixture;await page.goto(site+'/verify');await page.getByRole('button',{name:'Inspect proof and policy',exact:true}).waitFor();
-    if(fixture.metadata.proofMode==='signature-possession')await support();
-    else {
-      await page.locator('#qp-verify-proof-mode').selectOption('key-knowledge');
-      await page.getByLabel('Expected policy source').selectOption('request');
-    }
+    await support();
     await page.getByLabel('Proof file (.qpf)',{exact:true}).setInputFiles(upload(fixture.name+'.qpf',fixture.proof));
     await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles(upload(fixture.name+'.qpr',fixture.request));
     await page.getByLabel('Verification network (chosen independently)').selectOption('mainnet');
@@ -183,7 +179,6 @@ for(const [engine,type] of [['chromium',chromium],['webkit',webkit]])test(`${eng
     if(signatureMode){await page.getByRole('button',{name:'Check signature support',exact:true}).click();
       await page.locator('#qp-request-proof-mode option[value="signature-possession"]').waitFor({state:'attached'});
       await page.locator('#qp-request-proof-mode').selectOption('signature-possession');}
-    else await page.locator('#qp-request-proof-mode').selectOption('key-knowledge');
     await page.getByRole('button',{name:'Create request',exact:true}).click();
     await page.getByText('1 saved requests; 0 completed check markers.',{exact:true}).waitFor();
     const publicDownload=page.waitForEvent('download');await page.getByRole('link',{name:'Download .qpr request',exact:true}).click();

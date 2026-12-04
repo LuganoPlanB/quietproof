@@ -27,6 +27,6 @@ for path in sorted(directory.glob('*.qpr')):
         assert '[U+202E]' in model['verifier_display']
         assert '\u202e' in model['inspect']['verifier']
     checks += 1
-assert checks == 15, checks
+assert checks == 14, checks
 print(f'GUI inspect parity: {checks} fixtures match CLI; all networks, v1/v2, mixed scripts, '
-      'v4 legacy/BIP322 profiles, snapshots, bridge, long/untrusted text and huge timestamps')
+      'v4 legacy/BIP322 profiles, long/untrusted text and huge timestamps')

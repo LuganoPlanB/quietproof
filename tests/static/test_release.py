@@ -40,36 +40,34 @@ class CoreInstallTests(unittest.TestCase):
 
 
 class MuslCapabilityTests(unittest.TestCase):
-    def test_both_capabilities_reach_cmake_without_optional_ecdsa_package(self):
+    def test_release_builds_posc_without_optional_ecdsa_package(self):
         spec = importlib.util.spec_from_file_location('musl', ROOT / 'scripts/build_musl_release.py')
         builder = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(builder)
         class StopAfterConfigure(Exception):
             pass
-        for enabled in (False, True):
-            with self.subTest(signature=enabled), tempfile.TemporaryDirectory() as temporary:
-                root = Path(temporary)
-                commands = []
-                def output(*args):
-                    if '-dumpmachine' in args:
-                        return 'x86_64-linux-musl'
-                    return json.loads((ROOT / 'scripts/build-pins.json').read_text())['longfellowCommit']
-                def run(*command, **kwargs):
-                    commands.append(list(command))
-                    if command[:3] == ('cmake', '-S', builder.ROOT):
-                        raise StopAfterConfigure()
-                arguments = ['build_musl_release.py', '--sdk-source', str(root),
-                    '--work', str(root / 'work'), '--output', str(root / 'dist'), '--version', '0.1.0']
-                if not enabled:
-                    arguments.append('--no-signature-mode')
-                with patch('sys.argv', arguments), patch.object(builder, 'run', side_effect=run), \
-                     patch.object(builder, 'output', side_effect=output):
-                    with self.assertRaises(StopAfterConfigure):
-                        builder.main()
-                configure = commands[-1]
-                self.assertIn('-DQUIETPROOF_BUILD_SIGNATURE_MODE=' + ('ON' if enabled else 'OFF'), configure)
-                self.assertIn('-DQUIETPROOF_ENABLE_CLI_PRELOAD_TEST=OFF', configure)
-                self.assertFalse(any('LongfellowZKECDSA' in str(arg) for c in commands for arg in c))
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            commands = []
+            def output(*args):
+                if '-dumpmachine' in args:
+                    return 'x86_64-linux-musl'
+                return json.loads((ROOT / 'scripts/build-pins.json').read_text())['longfellowCommit']
+            def run(*command, **kwargs):
+                commands.append(list(command))
+                if command[:3] == ('cmake', '-S', builder.ROOT):
+                    raise StopAfterConfigure()
+            arguments = ['build_musl_release.py', '--sdk-source', str(root),
+                '--work', str(root / 'work'), '--output', str(root / 'dist'), '--version', '0.1.0']
+
+            with patch('sys.argv', arguments), patch.object(builder, 'run', side_effect=run), \
+                 patch.object(builder, 'output', side_effect=output):
+                with self.assertRaises(StopAfterConfigure):
+                    builder.main()
+            configure = commands[-1]
+            self.assertIn('-DQUIETPROOF_BUILD_SIGNATURE_MODE=ON', configure)
+            self.assertIn('-DQUIETPROOF_ENABLE_CLI_PRELOAD_TEST=OFF', configure)
+            self.assertFalse(any('LongfellowZKECDSA' in str(arg) for c in commands for arg in c))
 
 
 class MuslInstallTests(unittest.TestCase):
@@ -132,9 +130,9 @@ class MuslInstallTests(unittest.TestCase):
     def test_wrong_layout_is_rejected_without_compiler_execution(self):
         self.exercise_archive([tarfile.TarInfo('unexpected')], ValueError)
 
-    def test_release_installs_pinned_artifact_for_both_matrix_variants(self):
+    def test_release_installs_pinned_posc_artifact(self):
         workflow = (ROOT / '.github/workflows/release.yml').read_text()
-        self.assertIn('signature: [false, true]', workflow)
+        self.assertIn('name: quietproof-linux-x86_64-musl', workflow)
         self.assertIn('python3 quietproof/scripts/install_musl.py --destination "$RUNNER_TEMP/dyne"', workflow)
         self.assertNotIn('uses: dyne/musl-action@', workflow)
         self.assertIn('CC: ${{ steps.musl.outputs.CC }}', workflow)

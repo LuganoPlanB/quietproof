@@ -13,7 +13,7 @@ test('selection enforces exact amounts, unique outputs, 16 claims and one finger
     assert.throws(() => selectionSummary(claims));
 });
 test('context validates protocol lifetime, UTF-8 byte limits and supported purpose', () => {
-  const options = { network: 'signet', claims: [claim(1)], verifier: 'Auditor', purpose: 'proof-of-funds', message: '', lifetimeSeconds: '300' };
+  const options = { signingKind: 'p2wpkh', signatureProfile: 1, signatureProfileVersion: 1, network: 'signet', claims: [claim(1)], verifier: 'Auditor', purpose: 'proof-of-funds', message: '', lifetimeSeconds: '300' };
   assert.equal(validateForm(options).count, 1);
   for (const change of [{ lifetimeSeconds: '86401' }, { lifetimeSeconds: '0' }, { lifetimeSeconds: '1.5' },
     { verifier: 'é'.repeat(129) }, { message: 'é'.repeat(2049) }, { message: '\n' }, { purpose: 'bridge-authorization' }, { claims: [] }])

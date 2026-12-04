@@ -224,9 +224,6 @@ def cli_main(binary, enabled):
 
         def run(arguments, expected=0, machine_failure=False):
             nonlocal checks
-            # This fixture covers the explicit PoKC discovery/proving contract.
-            if arguments[0] in ('challenge', 'prove'):
-                arguments = [*arguments, '--proof-mode', 'key-knowledge']
             result = subprocess.run([str(binary)] + arguments, capture_output=True,
                                     text=True, timeout=15)
             assert result.returncode == expected, f'CLI check {checks}: expected {expected}, got {result.returncode}'
@@ -280,7 +277,7 @@ def cli_main(binary, enabled):
                 assert request.stat().st_mode & 0o777 == 0o600
                 inspected = json.loads(run(['inspect', str(request)]).stdout)
                 assert inspected['network'] == 'regtest' and inspected['claims'] == 1
-                assert inspected['expires_at'] - inspected['not_before'] == 300
+                assert inspected['expires_at'] - inspected['request_created_at'] == 300
                 original = request.read_bytes()
                 # Compare exact statement encoding with manual claims, masking only
                 # the fresh nonce and clock fields generated independently.
@@ -289,7 +286,7 @@ def cli_main(binary, enabled):
                      '11' * 32 + ':0:1:' + 'a' * 40] + metadata +
                     ['--output', str(manual_equivalent)])
                 equivalent = manual_equivalent.read_bytes()
-                nonce_offset = 6 + 2 + len('auditor.example') + 2 + len('proof-of-funds')
+                nonce_offset = 11 + 2 + len('auditor.example') + 2 + len('proof-of-funds')
                 def fixed_fields(wire):
                     return (wire[:nonce_offset] + wire[nonce_offset + 32:nonce_offset + 64] +
                             wire[nonce_offset + 80:])
@@ -330,7 +327,7 @@ def cli_main(binary, enabled):
                     path = root / (mode + '.qpr')
                     challenge(path, extra)
                     inspected = json.loads(run(['inspect', str(path)]).stdout)
-                    assert inspected['claims'] == 1 and path.read_bytes()[4] == 2
+                    assert inspected['claims'] == 1 and path.read_bytes()[4] == 4
                     assert path.read_bytes()[-21:] == b'\x01' + bytes.fromhex('a' * 40)
                 for mode, category, code in (('discovery-invalid', 'invalid_address', 65),
                                              ('discovery-unsupported', 'unsupported_script', 65),
@@ -350,8 +347,8 @@ def cli_main(binary, enabled):
                 challenge(slow, ['--expires-in', '1'])
                 finished = int(time.time())
                 value = json.loads(run(['inspect', str(slow)]).stdout)
-                assert value['not_before'] >= finished - 1, 'challenge lifetime consumed during scan'
-                assert value['expires_at'] - value['not_before'] == 1
+                assert value['request_created_at'] >= finished - 1, 'challenge lifetime consumed during scan'
+                assert value['expires_at'] - value['request_created_at'] == 1
                 # Cookie overrides an unusable datadir; datadir uses the selected network subdir.
                 origin.scenario = 'discovery-ok'
                 diagnostic(extra=['--rpc-datadir', '/nonexistent-fixture-dir'])
@@ -369,7 +366,7 @@ def cli_main(binary, enabled):
                     challenge(root / 'bad-option.qpr', extra, 64)
                     assert len(origin.records) == before, 'invalid options contacted Core'
                 before = len(origin.records)
-                run(['prove', '--request', str(request), '--output', str(root / 'proof.qpf')], 65)
+                run(['prove', '--request', str(request), '--output', str(root / 'proof.qpf')], 64)
                 assert len(origin.records) == before, 'prove contacted Core'
             # Offline paths must remain independent of native configuration in either build.
             manual = ['challenge', 'create', '--network', 'regtest', '--claim',
@@ -382,84 +379,13 @@ def cli_main(binary, enabled):
                                 ('--min-confirmations', '1'), ('--address', 'bcrt1qfixture')):
                 run(manual + [name, value, '--output', str(root / 'reject.qpr')], 64)
             assert not (root / 'reject.qpr').exists() and len(origin.records) == before
-            # The envelope is syntactically valid with an unsupported proof identity.
-            # Shipping cryptographic verification is never bypassed by this fixture.
-            statement = (root / 'manual.qpr').read_bytes()
-            proof = root / 'unsupported.qpf'
-            u32 = lambda n: n.to_bytes(4, 'big')
-            proof.write_bytes(b'QPE1\x01' + u32(len(statement)) + statement +
-                              b'\x01' + b'\x00' * 31 +
-                              u32(1) + u32(4) + u32(128) + u32(1) + b'\x01')
-            nonce = root / 'nonces'
-            nonce.write_bytes(b'fixture-existing-record\n')
-            nonce.chmod(0o600)
-            original_nonce = nonce.read_bytes()
-            sentinel = root / 'bitcoin-cli'
-            called = root / 'subprocess-called'
-            sentinel.write_text('#!/bin/sh\n: > "' + str(called) + '"\nexit 1\n')
-            sentinel.chmod(0o700)
-            verify_args = ['--verifier', 'auditor.example', '--purpose', 'proof-of-funds',
-                           '--nonce-store', str(nonce)]
-            env = os.environ.copy()
-            env['PATH'] = str(root) + os.pathsep + env.get('PATH', '')
-
-            def verify(extra=(), expected=66, result_name='unsupported', legacy=False, path=proof):
-                nonlocal checks
-                args = ['verify', str(path), '--proof-mode', 'key-knowledge'] + verify_args + list(extra)
-                if legacy:
-                    args += ['--bitcoin-cli', str(sentinel)]
-                result = subprocess.run([str(binary)] + args, capture_output=True,
-                                        text=True, timeout=20, env=env)
-                assert result.returncode == expected, f'verify check {checks}: expected {expected}, got {result.returncode}'
-                if result_name is None:
-                    assert not result.stdout
-                else:
-                    value = json.loads(result.stdout)
-                    assert value == {'result': result_name, 'exit_code': expected,
-                                     'total_sats': 0, 'claims_checked': 0}
-                assert not called.exists(), 'unexpected legacy process invocation'
-                assert nonce.read_bytes() == original_nonce, 'failure consumed nonce'
-                assert 'cookie-secret' not in result.stdout + result.stderr
-                assert len(origin.records) == before, 'local verification failure contacted Core'
-                checks += 1
-                return result
-
-            # Explicit legacy remains usable in either build and preserves result JSON.
-            result = verify(legacy=True)
-            assert 'deprecated legacy backend' in result.stderr
-            for flag, value in (('--rpc-url', common[5]), ('--rpc-cookie', str(cookie)),
-                                ('--rpc-datadir', str(root)), ('--rpc-timeout', '1')):
-                verify([flag, value], 64, None, legacy=True)
-            for flag, value in (('--rpc-wallet', 'watch'), ('--rpc-scan-timeout', '1')):
-                verify([flag, value], 64, None)
-            if enabled:
-                result = verify()
-                assert 'verification network: regtest' in result.stderr
-                assert 'deprecated' not in result.stderr
-                verify(['--network', 'signet'], 67, 'invalid_proof')
-                verify(['--network', 'regtest', '--verifier', 'different'], 64, None)
-                # A local policy rejection occurs before proof machinery or cookie reads.
-                saved_verifier = verify_args[1]
-                verify_args[1] = 'different-verifier'
-                verify(['--rpc-cookie', '/missing-fixture-cookie'], 67, 'invalid_proof')
-                verify_args[1] = saved_verifier
-                verify(['--network', 'invalid'], 64, None)
-                verify(['--rpc-timeout', '0'], 64, None)
-                verify(['--rpc-url', common[5], '--rpc-cookie', str(cookie)])
-                missing = root / 'missing.qpf'
-                verify(expected=65, result_name='malformed_statement', path=missing)
-            else:
-                result = verify(expected=64, result_name=None)
-                assert json.loads(result.stderr)['error'] == 'native_unavailable'
-            assert not called.exists() and nonce.read_bytes() == original_nonce
-
         finally:
             origin.shutdown()
             origin.server_close()
     print(f'CLI RPC {"ON" if enabled else "OFF"}: {checks} contract checks passed')
 
 
-def api_driver_main(binary, full_proof=False):
+def api_driver_main(binary):
     """Exercise the public-API test driver against the installed package without proof authorization shortcuts."""
     checks = 0
     with tempfile.TemporaryDirectory(prefix='quietproof-api-driver-') as directory:
@@ -470,15 +396,13 @@ def api_driver_main(binary, full_proof=False):
         origin = Server(('127.0.0.1', 0))
         threading.Thread(target=origin.serve_forever, daemon=True).start()
         endpoint = [str(cookie), f'http://127.0.0.1:{origin.server_port}/']
-        def run(args, expected=0, key_input=''):
+        def run(args, expected=0):
             nonlocal checks
-            result = subprocess.run([str(binary)] + args, input=key_input,
-                                    capture_output=True, text=True, timeout=120 if full_proof else 30)
+            result = subprocess.run([str(binary)] + args,
+                                    capture_output=True, text=True, timeout=30)
             assert result.returncode == expected, f'API driver check {checks}: expected {expected}, got {result.returncode}'
             assert 'cookie-secret' not in result.stdout + result.stderr
             assert 'server-secret' not in result.stdout + result.stderr
-            if key_input.strip():
-                assert key_input.strip() not in result.stdout + result.stderr, 'key input was echoed'
             checks += 1
             return result
         try:
@@ -486,100 +410,13 @@ def api_driver_main(binary, full_proof=False):
             result = run(['discover', 'regtest', 'bcrt1qfixture'] + endpoint)
             assert 'outputs=1 challenge_compatible=1' in result.stdout
             assert '11' * 32 + ':0:1:' + 'a' * 40 in result.stdout
-            request = root / 'request.qpr'
-            run(['challenge', 'regtest', 'bcrt1qfixture', str(request)] + endpoint)
-            original = request.read_bytes()
-            assert original.startswith(b'QPS1\x01\x03') and b'example.org' in original
-            assert request.stat().st_mode & 0o777 == 0o600
-            run(['challenge', 'regtest', 'bcrt1qfixture', str(request)] + endpoint, 74)
-            assert request.read_bytes() == original
-            for mode, count in (('discovery-empty', 0), ('discovery-17', 17)):
+            for mode, count in [('discovery-empty', 0), ('discovery-17', 17)]:
                 origin.scenario = mode
                 result = run(['discover', 'regtest', 'bcrt1qfixture'] + endpoint)
                 assert f'outputs={count} challenge_compatible=0' in result.stdout
-                rejected = root / f'{mode}.qpr'
-                run(['challenge', 'regtest', 'bcrt1qfixture', str(rejected)] + endpoint, 65)
-                assert not rejected.exists()
-            for mode in ('auth', 'discovery-busy', 'discovery-incomplete'):
+            for mode in ['auth', 'discovery-busy', 'discovery-incomplete']:
                 origin.scenario = mode
-                rejected = root / f'{mode}.qpr'
-                run(['challenge', 'regtest', 'bcrt1qfixture', str(rejected)] + endpoint, 74)
-                assert not rejected.exists()
-            # Prove has no RPC/configuration arguments and reaches protected input
-            # handling with Core unavailable. Invalid scalars fail before heavy work.
-            origin.shutdown()
-            origin.server_close()
-            before = len(origin.records)
-            output = root / 'proof.qpf'
-            for key in ('', 'not-a-key\n', '0' * 65 + '\n', '01' * 31 + '\n'):
-                run(['prove', str(request), str(output)], 65, key)
-            run(['prove', str(request), str(output)], 67, '0' * 64 + '\n')
-            # A terminal must hide input and restore its previous echo flags.
-            import pty
-            import select
-            import termios
-            master, slave = pty.openpty()
-            original_flags = termios.tcgetattr(slave)
-            process = subprocess.Popen([str(binary), 'prove', str(request), str(output)],
-                                       stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-            try:
-                assert select.select([process.stderr], [], [], 5)[0], 'key prompt missing'
-                prompt = os.read(process.stderr.fileno(), 256)
-                assert b'hexadecimal key' in prompt
-                assert not termios.tcgetattr(slave)[3] & termios.ECHO, 'key input echo enabled'
-                os.write(master, b'0' * 64 + b'\n')
-                stdout, stderr = process.communicate(timeout=10)
-                assert process.returncode == 67 and not stdout
-                assert b'0' * 64 not in stderr
-                assert termios.tcgetattr(slave)[3] == original_flags[3], 'terminal flags not restored'
-                checks += 1
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                    process.communicate()
-                os.close(master)
-                os.close(slave)
-
-            assert not output.exists() and not list(root.glob('*.tmp.*'))
-            run(['prove', str(request), str(output), '--secret', '01'], 64)
-            proof = root / 'unsupported.qpf'
-            u32 = lambda n: n.to_bytes(4, 'big')
-            proof.write_bytes(b'QPE1\x01' + u32(len(original)) + original +
-                              b'\x01' + b'\x00' * 31 + u32(1) + u32(4) +
-                              u32(128) + u32(1) + b'\x01')
-            nonce = root / 'nonces'
-            nonce.write_bytes(b'untouched-fixture-record\n')
-            nonce.chmod(0o600)
-            original_nonce = nonce.read_bytes()
-            run(['verify', 'signet', str(proof), str(nonce)] + endpoint, 67)
-            result = run(['verify', 'regtest', str(proof), str(nonce)] + endpoint, 66)
-            assert result.stdout.strip() == 'unsupported'
-            assert nonce.read_bytes() == original_nonce and len(origin.records) == before
-            if full_proof:
-                # Public scalar-one fixture; the final 20 statement bytes are
-                # the sole claim's program. No signing key enters argv or env.
-                matching = root / 'matching.qpr'
-                matching.write_bytes(original[:-20] + bytes.fromhex(
-                    '751e76e8199196d454941c45d1b3a323f1433bd6'))
-                run(['prove', str(matching), str(output)], key_input='0' * 63 + '1\n')
-                assert output.stat().st_mode & 0o777 == 0o600
-                assert output.read_bytes().startswith(b'QPE1\x02')
-                assert len(origin.records) == before, 'offline proof used RPC'
-                result = run(['verify', 'regtest', str(output), str(nonce)] + endpoint, 5)
-                assert result.stdout.strip() == 'state_inconclusive'
-                failure_peer = Server(('127.0.0.1', 0))
-                failure_peer.scenario = 'auth'
-                threading.Thread(target=failure_peer.serve_forever, daemon=True).start()
-                try:
-                    result = run(['verify', 'regtest', str(output), str(nonce), str(cookie),
-                                  f'http://127.0.0.1:{failure_peer.server_port}/'], 5)
-                    assert result.stdout.strip() == 'state_inconclusive'
-                    assert len(failure_peer.records) == 1, 'proof did not reach authenticated RPC'
-                    assert json.loads(failure_peer.records[0][2])['method'] == 'getblockchaininfo'
-                finally:
-                    failure_peer.shutdown()
-                    failure_peer.server_close()
-                assert nonce.read_bytes() == original_nonce, 'failed real-proof verification consumed nonce'
+                run(['discover', 'regtest', 'bcrt1qfixture'] + endpoint, 74)
         finally:
             origin.shutdown()
             origin.server_close()
@@ -592,10 +429,9 @@ def main():
     parser.add_argument('--cli', action='store_true')
     parser.add_argument('--cli-off', action='store_true')
     parser.add_argument('--api-driver', action='store_true')
-    parser.add_argument('--api-driver-proof', action='store_true')
     args = parser.parse_args()
-    if args.api_driver or args.api_driver_proof:
-        return api_driver_main(args.binary, args.api_driver_proof)
+    if args.api_driver:
+        return api_driver_main(args.binary)
     if args.cli or args.cli_off:
         return cli_main(args.binary, not args.cli_off)
     checks = 0
@@ -674,7 +510,6 @@ def main():
                 methods = ['getblockchaininfo', 'gettxout']
                 if mode == 'provider-ok':
                     methods.append('getblockchaininfo')
-                methods *= 2  # Direct Lookup then fresh public-provider verification.
                 records = origin.records[count:]
                 assert len(records) == len(methods), 'provider request count'
                 for index, ((path, headers, payload), method) in enumerate(zip(records, methods), 1):

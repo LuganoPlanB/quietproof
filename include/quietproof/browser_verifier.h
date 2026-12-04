@@ -3,7 +3,6 @@
 #ifndef QUIETPROOF_BROWSER_VERIFIER_H_
 #define QUIETPROOF_BROWSER_VERIFIER_H_
 
-#include "pokc/verifier.h"
 #include "poksig/verifier.h"
 #include "quietproof/browser.h"
 #include "quietproof/chain_state.h"
@@ -23,43 +22,26 @@ struct QuietProofBrowserPolicy {
 inline bool DecodeQuietProofBrowserPolicy(const std::vector<uint8_t>& bytes,
                                          QuietProofBrowserPolicy* output) {
   if (!output || bytes.size() > 8192) return false;
-  QuietProofReader r(bytes); uint8_t magic[4], mode, network;
+  QuietProofReader r(bytes); uint8_t magic[4], mode, selected;
   QuietProofBrowserPolicy p;
-  if (!r.bytes(magic, 4)) return false;
-  if (!std::memcmp(magic, "QWP2", 4)) {
-    uint8_t selected;
-    if (!r.u8(&selected) || selected > 1) return false;
-    p.allow_signature_possession = selected == 1;
-  } else if (std::memcmp(magic, "QWP1", 4)) return false;
-  if (!r.u8(&mode) || mode > 1 || (p.allow_signature_possession && mode != 0) ||
+  if (!r.bytes(magic, 4) || std::memcmp(magic, "QWP2", 4) ||
+      !r.u8(&selected) || selected != 1 || !r.u8(&mode) || mode != 0 ||
       !r.u64(&p.max_lifetime) || !p.max_lifetime || p.max_lifetime > 86400 ||
       !r.u64(&p.min_confirmations) || !r.u64(&p.minimum_total) ||
       p.minimum_total > kQuietProofMaxMoneySats || !r.u64(&p.max_observation_age) ||
       !p.max_observation_age || p.max_observation_age > 300 ||
       !r.text(&p.provider, 256)) return false;
-  if (mode == 0) {
-    uint32_t count;
-    if (!r.u32(&count) || !count || count > kQuietProofMaxStatementBytes || count > r.left()) return false;
-    p.expected_request.resize(count);
-    if (!r.bytes(p.expected_request.data(), count)) return false;
-    QuietProofStatementV1 s;
-    if (p.allow_signature_possession) {
-      QuietProofSignatureStatementV4 signature;
-      if (!DecodeQuietProofSignatureStatement(p.expected_request, &signature)) return false;
-      s = signature;
-    } else if (!DecodeQuietProofStatement(p.expected_request, &s)) return false;
-    p.network = s.network; p.verifier = s.verifier; p.purpose = s.purpose;
-    p.message_hash = s.bip322_message_hash;
-  } else {
-    std::string message;
-    if (!r.u8(&network) || !r.text(&p.verifier, kQuietProofMaxVerifierBytes) ||
-        p.verifier.empty() || !r.text(&p.purpose, kQuietProofMaxPurposeBytes) ||
-        !QuietProofPurposeValid(p.purpose) ||
-        !r.text(&message, kQuietProofBrowserMaxMessageBytes)) return false;
-    p.message_hash = QuietProofBip322MessageHash(
-        reinterpret_cast<const uint8_t*>(message.data()), message.size());
-    p.network = static_cast<QuietProofNetwork>(network);
-  }
+  p.allow_signature_possession = true;
+  uint32_t count;
+  if (!r.u32(&count) || !count || count > kQuietProofMaxStatementBytes || count != r.left()) return false;
+  p.expected_request.resize(count);
+  QuietProofSignatureStatementV4 request;
+  if (!r.bytes(p.expected_request.data(), count) ||
+      !DecodeQuietProofSignatureStatement(p.expected_request, &request)) return false;
+  p.network = request.network;
+  p.verifier = request.verifier;
+  p.purpose = request.purpose;
+  p.message_hash = request.bip322_message_hash;
   if (r.left() || (p.network != QuietProofNetwork::kMainnet && p.network != QuietProofNetwork::kSignet)) return false;
   *output = std::move(p); return true;
 }
@@ -86,28 +68,13 @@ template <class Operation> struct BrowserSignatureBinding;
 class QuietProofBrowserVerification {
  public:
   enum class Phase { kEmpty, kPrepared, kVerified, kFinished };
-  bool Prepare(QuietProofEnvelopeV1 envelope, QuietProofBrowserPolicy policy,
-               uint64_t now) {
-    phase_ = Phase::kEmpty; outcome_ = {}; error_ = ""; unsupported_ = false;
-    signature_bytes_.clear(); signature_ = false;
-    signature_enabled_ = false; signature_supported_ = nullptr; signature_verify_ = nullptr;
-    envelope_ = std::move(envelope); policy_ = std::move(policy);
-    if (policy_.allow_signature_possession) return Fail("Proof mode mismatch");
-    if (envelope_.statement.has_snapshot || envelope_.statement.has_bridge_binding ||
-        envelope_.statement.purpose == "bridge-authorization") {
-      unsupported_ = true; return Fail("Unsupported snapshot or bridge mode");
-    }
-    if (!PolicyMatches(now)) return false;
-    QuietProofBrowserMetadata(envelope_, true, &metadata_);
-    phase_ = Phase::kPrepared; return true;
-  }
  private:
   template <class Operation> friend struct quietproof_detail::BrowserSignatureBinding;
   bool PrepareSignature(std::vector<uint8_t> bytes, QuietProofBrowserPolicy policy,
                         uint64_t now) {
     phase_ = Phase::kEmpty; outcome_ = {}; error_ = ""; unsupported_ = false;
-    signature_ = true; signature_bytes_.clear(); metadata_.clear();
-    policy_ = std::move(policy); envelope_ = {};
+    signature_bytes_.clear(); metadata_.clear();
+    policy_ = std::move(policy); statement_ = {};
     if (!policy_.allow_signature_possession) return Fail("Signature mode not allowed");
     if (!signature_enabled_ || !signature_supported_ || !signature_verify_) {
       unsupported_ = true; return Fail("signature_mode_disabled");
@@ -128,8 +95,8 @@ class QuietProofBrowserVerification {
     }
     // The common projection is used only for public policy/UTXO evidence.
     // Cryptography and metadata always use the retained canonical v4 bytes.
-    envelope_.statement = expected;
-    envelope_.proof_created_at = m.proof_created_at;
+    statement_ = expected;
+    created_at_ = m.proof_created_at;
     if (expected.has_snapshot) {
       unsupported_ = true; return Fail("Unsupported snapshot mode");
     }
@@ -143,23 +110,14 @@ class QuietProofBrowserVerification {
     if (phase_ != Phase::kPrepared) return Fail("Invalid verification phase");
     phase_ = Phase::kFinished;
     if (!PolicyMatches(now)) return false;
-    if (signature_) {
-      PoKSigError error;
-      const bool valid = signature_verify_(policy_.expected_request,
-          PoKSigProofV1{std::move(signature_bytes_)}, now, {true}, &error);
-      if (!valid && (error == PoKSigError::kUnsupportedResources ||
-          error == PoKSigError::kSignatureModeDisabled || error == PoKSigError::kUnsupported)) {
-        unsupported_ = true; return Fail(PoKSigErrorName(error));
-      }
-      outcome_.crypto = valid ? QuietProofBrowserCrypto::kValid : QuietProofBrowserCrypto::kInvalid;
-    } else {
-    if (!PoKCProofSupported(envelope_)) {
-      unsupported_ = true; return Fail("Unsupported circuit identity or parameters");
+    PoKSigError error;
+    const bool valid = signature_verify_(policy_.expected_request,
+        PoKSigProofV1{std::move(signature_bytes_)}, now, {true}, &error);
+    if (!valid && (error == PoKSigError::kUnsupportedResources ||
+        error == PoKSigError::kSignatureModeDisabled || error == PoKSigError::kUnsupported)) {
+      unsupported_ = true; return Fail(PoKSigErrorName(error));
     }
-    outcome_.crypto = PoKCVerifyProof(envelope_) ? QuietProofBrowserCrypto::kValid : QuietProofBrowserCrypto::kInvalid;
-    }
-    // Verify can be long. The caller checks time again before returning/fetching.
-    std::vector<uint8_t>().swap(envelope_.proof.bytes);
+    outcome_.crypto = valid ? QuietProofBrowserCrypto::kValid : QuietProofBrowserCrypto::kInvalid;
     if (outcome_.crypto == QuietProofBrowserCrypto::kValid) phase_ = Phase::kVerified;
     return true;
   }
@@ -180,12 +138,12 @@ class QuietProofBrowserVerification {
         !r.text(&provider, 256) || !r.u64(&observed) || !r.u8(&network) ||
         !r.bytes(before.data(), 32) || !r.u64(&before_height) ||
         !r.bytes(after.data(), 32) || !r.u64(&after_height) || !r.u16(&count) ||
-        count != envelope_.statement.claims.size()) return Fail("Malformed explorer evidence");
+        count != statement_.claims.size()) return Fail("Malformed explorer evidence");
     bool inconclusive = provider != policy_.provider || network != static_cast<uint8_t>(policy_.network) ||
         observed > now || now - observed > policy_.max_observation_age ||
         QuietProofAllZero(before) || before != after || before_height != after_height;
     bool spent = false; uint64_t total = 0;
-    for (const auto& claim : envelope_.statement.claims) {
+    for (const auto& claim : statement_.claims) {
       std::array<uint8_t,32> txid{}; uint32_t vout; uint8_t status, best_chain;
       uint64_t amount, confirmations; uint16_t script_size;
       if (!r.bytes(txid.data(), 32) || !r.u32(&vout) || !r.u8(&status) || status > 4 ||
@@ -214,24 +172,19 @@ class QuietProofBrowserVerification {
   }
   Phase phase() const { return phase_; }
   const QuietProofBrowserOutcome& outcome() const { return outcome_; }
-  const QuietProofEnvelopeV1& envelope() const { return envelope_; }
   const std::vector<uint8_t>& metadata() const { return metadata_; }
   const char* error() const { return error_; }
   bool unsupported() const { return unsupported_; }
  private:
   bool Fail(const char* error) { error_ = error; return false; }
   bool PolicyMatches(uint64_t now) {
-    const auto& s = envelope_.statement;
-    std::vector<uint8_t> request;
-    const bool encoded = signature_ ?
-        !(request = policy_.expected_request).empty() : EncodeQuietProofStatement(s, &request);
-    if (!encoded ||
+    const auto& s = statement_;
+    if (policy_.expected_request.empty() ||
         (policy_.network != QuietProofNetwork::kMainnet && policy_.network != QuietProofNetwork::kSignet) ||
         s.network != policy_.network || s.verifier != policy_.verifier || s.purpose != policy_.purpose ||
         s.bip322_message_hash != policy_.message_hash ||
-        (!policy_.expected_request.empty() && request != policy_.expected_request) ||
         !policy_.max_lifetime || policy_.max_lifetime > 86400 ||
-        s.expires_at - s.not_before > policy_.max_lifetime || envelope_.proof_created_at > now) {
+        s.expires_at - s.not_before > policy_.max_lifetime || created_at_ > now) {
       outcome_.policy = QuietProofBrowserPolicyResult::kRejected;
       return Fail("Expected request or independent policy mismatch");
     }
@@ -242,13 +195,13 @@ class QuietProofBrowserVerification {
     return true;
   }
   Phase phase_ = Phase::kEmpty;
-  QuietProofEnvelopeV1 envelope_;
+  QuietProofSignatureStatementV4 statement_;
+  uint64_t created_at_ = 0;
   QuietProofBrowserPolicy policy_;
   QuietProofBrowserOutcome outcome_;
   std::vector<uint8_t> metadata_;
   const char* error_ = "";
   bool unsupported_ = false;
-  bool signature_ = false;
   std::vector<uint8_t> signature_bytes_;
   bool signature_enabled_ = false;
   bool (*signature_supported_)(const std::vector<uint8_t>&,

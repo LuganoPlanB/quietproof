@@ -1,5 +1,5 @@
 #include "request.h"
-#include "quietproof/envelope.h"
+
 
 #include <fstream>
 #include <iostream>
@@ -45,19 +45,14 @@ int main(int argc, char** argv) {
     fs::create_directories(directory);
     RequestState state;
     std::vector<uint8_t> original;
-    for (int version : {1, 2}) {
-      const auto statement = Statement(version);
-      Check(proofs::EncodeQuietProofStatement(statement, &original), "encode supported request");
-      auto path = directory / ("valid-v" + std::to_string(version) + ".qpr");
-      Write(path, original);
-      state.Open(path);
-      Check(state.loaded && state.error == RequestError::None, "load supported request");
-      Check(state.loaded->bytes == original && state.loaded->statement.statement_version == version &&
-            state.loaded->statement.claims[0].script_kind == statement.claims[0].script_kind,
-            "retain exact wire bytes and decoded version/kind");
-    }
-    static_assert(std::is_const_v<decltype(LoadedRequest::bytes)>);
-    static_assert(std::is_const_v<decltype(LoadedRequest::statement)>);
+    proofs::QuietProofSignatureStatementV4 sig;
+    static_cast<proofs::QuietProofStatementV1&>(sig) = Statement(1);
+    sig.statement_version = 4;
+    sig.signing_kind = proofs::QuietProofScriptKind::kP2wpkh;
+    Check(proofs::EncodeQuietProofSignatureStatement(sig, &original), "encode signature request");
+    Write(directory / "valid-v4.qpr", original);
+    state.Open(directory / "valid-v4.qpr");
+    Check(state.loaded && state.loaded->bytes == original && state.loaded->Version() == 4, "load signature request");
     const auto retained = state.loaded;
     const auto revision = state.revision;
     state.Open(std::nullopt);
@@ -65,7 +60,7 @@ int main(int argc, char** argv) {
     Write(directory / "valid-v2.qpr", {1});
     Check(retained->bytes == original, "loaded bytes independent of later file edits");
     auto reject = [&](const fs::path& path, RequestError error) {
-      state.Open(directory / "valid-v1.qpr");
+      state.Open(directory / "valid-v4.qpr");
       const auto before = state.revision;
       state.Open(path);
       Check(!state.loaded && state.error == error && state.revision == before + 1,
@@ -103,22 +98,12 @@ int main(int argc, char** argv) {
     state.Open(unicode);
     Check(state.loaded && state.loaded->path == unicode && state.loaded->bytes == original, "Unicode file path");
     for (int version : {1, 2}) {
-      proofs::QuietProofEnvelopeV1 envelope;
-      envelope.statement = Statement(version);
-      envelope.envelope_version = version;
-      envelope.proof_created_at = version == 2 ? 2 : 0;
-      envelope.proof.bytes = {1};
-      envelope.proof.circuit_digest[0] = 1;
-      envelope.proof.circuit_version = proofs::PoKCParametersV1::kCircuitVersion;
-      envelope.proof.rate = proofs::PoKCParametersV1::kRate;
-      envelope.proof.queries = proofs::PoKCParametersV1::kQueries;
-      std::vector<uint8_t> bytes;
-      Check(proofs::EncodeQuietProofEnvelope(envelope, &bytes), "encode proof envelope fixture");
-      const auto path = directory / ("proof-v" + std::to_string(version) + ".qpf");
-      Write(path, bytes);
-      reject(path, RequestError::ProofFile);
+      std::vector<uint8_t> retired;
+      Check(proofs::EncodeQuietProofStatement(Statement(version), &retired), "encode retired test request");
+      Write(directory / "retired.qpr", retired);
+      reject(directory / "retired.qpr", RequestError::Unsupported);
     }
-    Write(directory / "large-proof.qpf", std::vector<uint8_t>(10000));
+    Write(directory / "large-proof.qpf", std::vector<uint8_t>(4097));
     { std::fstream proof(directory / "large-proof.qpf", std::ios::binary | std::ios::in | std::ios::out); proof.write("QPE1",4); }
     reject(directory / "large-proof.qpf", RequestError::ProofFile);
     RequestChooser chooser;
@@ -136,7 +121,7 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> posc;
     Check(proofs::EncodeQuietProofSignatureStatement(signature,&posc),"encode legacy PoSC request");
     Write(directory/"valid-posc.qpr",posc);state.Open(directory/"valid-posc.qpr");
-    Check(state.loaded && state.loaded->signature && state.loaded->Version()==4,"retain v4 profile request separately from PoKC");
+    Check(state.loaded && state.loaded->signature && state.loaded->Version()==4,"retain v4 profile request");
     Check(state.loaded->signature->signing_profile==signature.signing_profile,"retain exact profile");
     for(const auto [offset,value]:std::vector<std::pair<size_t,uint8_t>>{{4,3},{8,255},{9,2},{10,2}}){
       auto invalid=posc;invalid[offset]=value;Write(directory/"unsupported-profile.qpr",invalid);

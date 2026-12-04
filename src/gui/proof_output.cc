@@ -1,5 +1,4 @@
 #include "proof_output.h"
-#include "pokc/verifier.h"
 #include "poksig/verifier.h"
 #include "quietproof/signature_challenge.h"
 
@@ -24,23 +23,6 @@ ProofValidation ProofValidation::RunSignature(std::shared_ptr<const LoadedReques
     return {{},"Generated signature proof failed local cryptographic verification"};
   if (canceled()) return {{},"Proof validation canceled"};
   return {std::shared_ptr<const VerifiedProof>(new VerifiedProof(std::move(request),bytes,metadata.proof_created_at)),{}};
-}
-ProofValidation ProofValidation::Run(std::shared_ptr<const LoadedRequest> request,
-    const proofs::QuietProofEnvelopeV1& envelope, const std::function<bool()>& canceled,
-    const ProofVerifier& test_verifier) {
-  if (canceled()) return {{},"Proof validation canceled"};
-  std::vector<uint8_t> reviewed, actual;
-  if (!request || request->signature || !proofs::EncodeQuietProofStatement(request->statement,&reviewed) ||
-      reviewed != request->bytes || !proofs::EncodeQuietProofStatement(envelope.statement,&actual) || actual != reviewed)
-    return {{},"Generated proof does not match the exact reviewed request"};
-  if (!proofs::QuietProofEnvelopeTimeValid(envelope) ||
-      !(test_verifier ? test_verifier(envelope) : proofs::PoKCVerifyProof(envelope)))
-    return {{},"Generated proof failed local cryptographic verification"};
-  if (canceled()) return {{},"Proof validation canceled"};
-  std::vector<uint8_t> bytes;
-  if (!proofs::EncodeQuietProofEnvelope(envelope,&bytes)) return {{},"Verified proof could not be encoded"};
-  if (canceled()) return {{},"Proof validation canceled"};
-  return {std::shared_ptr<const VerifiedProof>(new VerifiedProof(std::move(request),std::move(bytes),envelope.proof_created_at)),{}};
 }
 namespace {
 struct Descriptor {

@@ -92,7 +92,6 @@ int main(int argc, char** argv) {
           Check(value.probe.wallets_listed,"loaded wallet list");
           if (scenario == "wrong-chain") Check(value.probe.network_matches == false && !value.selected_wallet,"wrong chain blocks selection");
           else if (scenario == "syncing") Check(value.probe.syncing == true && value.Message().find("syncing") != std::string::npos,"sync separate");
-          else if (scenario == "unsupported" || scenario == "unsupported-rpc") Check(value.probe.export_address_key == false && !value.selected_wallet && value.Message().find("Core") != std::string::npos,"Core unsupported proving");
           else if (scenario == "multiple" || scenario == "watch-only" || scenario == "not-mine" || scenario == "disabled-keys" || scenario == "unsupported-request" || scenario == "missing-selection" || scenario == "no-wallets" || scenario == "wallet-script-mismatch" || scenario == "legacy-wallet" || scenario == "external-signer")
             Check(!value.selected_wallet,"ambiguous/ineligible wallet not selected");
           else if (scenario == "selected") Check(value.selected_wallet == "second","explicit selection honored");

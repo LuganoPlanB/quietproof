@@ -21,7 +21,7 @@ before(async () => {
         response.end('<!doctype html><title>Quietproof worker qualification</title>');
         return;
       }
-      if (realFixtures && /^\/real\/(one-key|signature-(p2pkh(?:-bip322)?|p2wpkh|mixed))\.(qpf|qpr|evidence)$/.test(path)) {
+      if (realFixtures && /^\/real\/(signature-(p2pkh(?:-bip322)?|p2wpkh|mixed))\.(qpf|qpr|evidence)$/.test(path)) {
         response.end(await readFile(resolve(realFixtures, path.split('/').pop()))); return;
       }
       if (path === '/quietproof.wasm') {
@@ -303,7 +303,7 @@ test('termination prevents delivery and a fresh worker initializes independently
   });
 });
 
-test('canonical v1/v2/mixed request bytes match native golden codecs exactly', async () => {
+test('canonical PoSC request bytes match native fixtures and reject retired artifacts', async () => {
   await inBrowser(async () => {
     const { createWasiImports } = await import('/web/wasm/runtime.mjs');
     const { decodeInspection } = await import('/web/wasm/codec.mjs');
@@ -325,33 +325,10 @@ test('canonical v1/v2/mixed request bytes match native golden codecs exactly', a
     };
     for (let mode = 0; mode < 3; mode++) {
       const load = async ext => (await fetch(`/tests/wasm/fixtures/${mode}.${ext}`)).arrayBuffer();
-      const options = await load('options'), golden = new Uint8Array(await load('qpr'));
-      const result = call('quietproof_wasm_create_request', options);
-      if (result.status || !golden.every((b, i) => new Uint8Array(result.bytes)[i] === b) || result.bytes.byteLength !== golden.length)
-        throw new Error(`Native golden mismatch ${mode}`);
-      const inspection = call('quietproof_wasm_inspect', result.bytes, 0);
-      const metadata = decodeInspection(inspection.bytes);
-      if (inspection.status || metadata.statementVersion !== (mode ? 2 : 1) || metadata.claims.length !== 2 || metadata.claims[0].vout !== 4294967295)
-        throw new Error('Incorrect canonical inspection');
-      const proof = await load('qpf');
-      const proofMetadata = decodeInspection(call('quietproof_wasm_inspect', proof, 1).bytes);
-      if (proofMetadata.verified !== false || proofMetadata.proofBytes !== 3 || proofMetadata.proofCreatedAt !== '1700000001')
-        throw new Error('Metadata inspection claims verification');
-      const malformed = new Uint8Array(proof.byteLength + 1); malformed.set(new Uint8Array(proof));
-      if (!call('quietproof_wasm_inspect', malformed.buffer, 1).status || api.quietproof_wasm_result_size())
-        throw new Error('Trailing proof or stale result accepted');
-      for (failure of ['random', 'clock']) {
-        if (call('quietproof_wasm_create_request', options).status !== (failure === 'random' ? 2 : 3) || api.quietproof_wasm_result_size())
-          throw new Error('Request entropy/clock failure did not clear result');
-      }
-      failure = undefined;
-      for (const offset of [0, 15, options.byteLength - 21]) {
-        const invalid = new Uint8Array(options.slice(0)); invalid[offset] = 255;
-        if (!call('quietproof_wasm_create_request', invalid.buffer).status) throw new Error('Malformed options accepted');
-      }
-      const snapshot = new Uint8Array(result.bytes).slice();
-      call('quietproof_wasm_create_request', options);
-      if (!snapshot.every((b, i) => b === new Uint8Array(result.bytes)[i])) throw new Error('Copied result lifetime failed');
+      if (!call('quietproof_wasm_create_request', await load('options')).status ||
+          !call('quietproof_wasm_inspect', await load('qpr'), 0).status ||
+          !call('quietproof_wasm_inspect', await load('qpf'), 1).status)
+        throw new Error('Retired artifact accepted');
     }
     for (const name of ['signature-p2pkh', 'signature-p2wpkh', 'signature-p2pkh-bip322']) {
       const load = async ext => (await fetch(`/tests/wasm/fixtures/${name}.${ext}`)).arrayBuffer();
@@ -389,7 +366,7 @@ test('worker creates and inspects fresh canonical requests using real browser en
     });
     try {
       await call('initialize', { bytes: await (await fetch('/quietproof.wasm')).arrayBuffer() });
-      const options = { network: 'mainnet', verifier: 'browser.example', purpose: 'proof-of-control',
+      const options = { signingKind: 'p2wpkh', signatureProfile: 1, signatureProfileVersion: 1, network: 'mainnet', verifier: 'browser.example', purpose: 'proof-of-control',
         message: 'public message', lifetimeSeconds: '300', claims: [{ txid: 'ab'.repeat(32), vout: 0,
           amountSats: '2100000000000000', program: 'cd'.repeat(20), scriptKind: 'p2wpkh' }] };
       const first = (await call('createRequest', { options })).bytes;
@@ -414,7 +391,7 @@ test('JS rejects inexact integers, invalid UTF-8, unsupported scripts and oversi
   await inBrowser(async () => {
     const { encodeRequestOptions } = await import('/web/wasm/codec.mjs');
     const { instantiateReactor } = await import('/web/wasm/runtime.mjs');
-    const options = { network: 'signet', verifier: 'browser.example', purpose: 'proof-of-funds', message: '',
+    const options = { signingKind: 'p2pkh', signatureProfile: 2, signatureProfileVersion: 1, network: 'signet', verifier: 'browser.example', purpose: 'proof-of-funds', message: '',
       lifetimeSeconds: 300, claims: [{ txid: '01'.repeat(32), vout: 1, amountSats: '10', program: '02'.repeat(20), scriptKind: 'p2pkh' }] };
     for (const mutate of [o => o.verifier = '\ud800', o => o.verifier = 'a'.repeat(257),
       o => o.message = 'a'.repeat(4097), o => o.network = 'regtest', o => o.lifetimeSeconds = '18446744073709551616',
@@ -466,107 +443,6 @@ test('bounded diagnostic stderr and checked monotonic clock imports', async () =
     host.performance.now = () => NaN;
     if (api.clock_time_get(1, 0n, 16) !== 29) throw new Error('Invalid monotonic time accepted');
     return true;
-  });
-});
-
-test('real proof stages bind independent request/policy and consume explorer phase', { timeout: 600000 }, async () => {
-  assert(realFixtures, 'Set QUIETPROOF_WASM_FIXTURES to native verifier-test output.');
-  await inBrowser(async () => {
-    const worker = new Worker('/web/wasm/worker.mjs', { type: 'module' });
-    let id = 0;
-    const call = (type, fields = {}) => new Promise((resolve, reject) => {
-      const start = performance.now();
-      worker.onmessage = ({ data }) => {
-        console.info(`qp-stage: ${type} ${Math.round(performance.now()-start)}ms ${data.type}/${data.cryptography ?? data.name ?? ''}`);
-        resolve(data);
-      };
-      worker.onerror = event => reject(new Error(event.message));
-      worker.postMessage({ id: ++id, type, ...fields }, fields.bytes ? [fields.bytes] : []);
-    });
-    const ok = response => { if (response.type === 'error') throw new Error(response.message); return response; };
-    const rejected = response => { if (response.type !== 'error') throw new Error('Expected rejection'); };
-    try {
-      ok(await call('initialize', { bytes: await (await fetch('/quietproof.wasm')).arrayBuffer() }));
-      const proof = await (await fetch('/real/one-key.qpf')).arrayBuffer();
-      const request = await (await fetch('/real/one-key.qpr')).arrayBuffer();
-      const policy = { expectedRequest: request, provider: 'fixture-explorer', maxLifetimeSeconds: 3600,
-        minConfirmations: 1, minimumTotalSats: 50000, maxObservationAgeSeconds: 60 };
-      const explicit = { ...policy, expectedRequest: undefined, network: 'mainnet',
-        verifier: 'browser-fixture.example', purpose: 'proof-of-funds', message: 'public browser fixture' };
-      for (const changes of [{ network: 'signet' }, { verifier: 'wrong.example' },
-        { purpose: 'proof-of-control' }, { message: 'wrong message' }, { maxLifetimeSeconds: 1 }]) {
-        rejected(await call('prepare', { bytes: proof.slice(0), policy: { ...explicit, ...changes } }));
-      }
-      const wrongRequest = request.slice(0); new Uint8Array(wrongRequest)[wrongRequest.byteLength - 1] ^= 1;
-      rejected(await call('prepare', { bytes: proof.slice(0), policy: { ...policy, expectedRequest: wrongRequest } }));
-      rejected(await call('prepare', { bytes: proof.slice(0) }));
-      ok(await call('prepare', { bytes: proof.slice(0), policy: explicit }));
-      // Construct canonical but unsupported statement modes around the real
-      // envelope; preparation must reject before cryptography or claim fetching.
-      const r = new Uint8Array(request), rv = new DataView(request);
-      let purposeStart = 6; purposeStart += 2 + rv.getUint16(purposeStart);
-      const purposeEnd = purposeStart + 2 + rv.getUint16(purposeStart);
-      const flags = purposeEnd + 80;
-      const snapshot = new Uint8Array(r.length + 36);
-      snapshot.set(r.subarray(0, flags)); snapshot[flags] = 1;
-      snapshot.fill(1, flags + 1, flags + 33);
-      new DataView(snapshot.buffer).setUint32(flags + 33, 100);
-      snapshot.set(r.subarray(flags + 1), flags + 37);
-      const bridgePurpose = new TextEncoder().encode('bridge-authorization');
-      const bridgeBinding = new Uint8Array(1 + 32 + 2 + 3 + 32);
-      bridgeBinding.fill(1, 1, 33); new DataView(bridgeBinding.buffer).setUint16(33, 3);
-      bridgeBinding.set(new TextEncoder().encode('USD'), 35); bridgeBinding.fill(2, 38);
-      const bridge = new Uint8Array(purposeStart + 2 + bridgePurpose.length + 80 + 2 + bridgeBinding.length + r.length - flags - 2);
-      let b = 0; bridge.set(r.subarray(0, purposeStart)); b += purposeStart;
-      new DataView(bridge.buffer).setUint16(b, bridgePurpose.length); b += 2;
-      bridge.set(bridgePurpose, b); b += bridgePurpose.length;
-      bridge.set(r.subarray(purposeEnd, flags), b); b += 80;
-      bridge[b++] = 0; bridge[b++] = 1; bridge.set(bridgeBinding, b); b += bridgeBinding.length;
-      bridge.set(r.subarray(flags + 2), b);
-      for (const statement of [snapshot, bridge]) {
-        const unsupportedProof = new Uint8Array(proof.byteLength - r.length + statement.length);
-        unsupportedProof.set(new Uint8Array(proof, 0, 9));
-        new DataView(unsupportedProof.buffer).setUint32(5, statement.length);
-        unsupportedProof.set(statement, 9);
-        unsupportedProof.set(new Uint8Array(proof, 9 + r.length), 9 + statement.length);
-        const response = await call('prepare', { bytes: unsupportedProof.buffer, policy });
-        if (response.type !== 'error' || response.name !== 'UnsupportedError') throw new Error('Unsupported mode was not rejected');
-      }
-      const first = ok(await call('prepare', { bytes: proof.slice(0), policy }));
-      if (first.cryptography !== 'not_checked' || first.manifest) throw new Error('Unverified manifest leaked');
-      const second = ok(await call('prepare', { bytes: proof.slice(0), policy }));
-      rejected(await call('verify', { operationId: first.operationId, phaseToken: first.phaseToken }));
-      const verified = ok(await call('verify', { operationId: second.operationId, phaseToken: second.phaseToken }));
-      if (verified.cryptography !== 'valid' || verified.policy !== 'matched' || verified.explorer !== 'unavailable' ||
-          verified.authorizes !== false || !verified.manifest || verified.manifest.proofBytes < 40000000)
-        throw new Error('Real proof was not verified or trust was overstated');
-      rejected(await call('verify', { operationId: second.operationId, phaseToken: second.phaseToken }));
-      rejected(await call('evaluate', { operationId: first.operationId, phaseToken: verified.phaseToken, evidence: {} }));
-      const manifest = verified.manifest;
-      const evidence = { provider: 'fixture-explorer', network: 'mainnet', observedAt: Math.floor(Date.now() / 1000),
-        tipBefore: { block: '07'.repeat(32), height: 100 }, tipAfter: { block: '07'.repeat(32), height: 100 },
-        claims: manifest.claims.map(claim => ({ ...claim, status: 'unspent',
-          scriptPubKey: '0014' + claim.program, confirmations: 10, inBestChain: true })) };
-      const evaluated = ok(await call('evaluate', { operationId: verified.operationId, phaseToken: verified.phaseToken, evidence }));
-      if (evaluated.explorer !== 'reported_unspent' || evaluated.cryptography !== 'valid' ||
-          evaluated.authorizes !== false || evaluated.totalSats !== '50000') throw new Error('Explorer assessment incorrect');
-      rejected(await call('evaluate', { operationId: verified.operationId, phaseToken: verified.phaseToken, evidence }));
-      const corrupted = proof.slice(0); new Uint8Array(corrupted)[corrupted.byteLength - 1] ^= 1;
-      const bad = ok(await call('prepare', { bytes: corrupted, policy }));
-      const invalid = ok(await call('verify', { operationId: bad.operationId, phaseToken: bad.phaseToken }));
-      if (invalid.cryptography !== 'invalid' || invalid.manifest || invalid.explorer !== 'unavailable')
-        throw new Error('Mutated real proof accepted or claims exposed');
-      rejected(await call('evaluate', { operationId: bad.operationId, phaseToken: invalid.phaseToken, evidence }));
-      const wrongCircuit = proof.slice(0), circuitView = new DataView(wrongCircuit);
-      const digestOffset = 9 + circuitView.getUint32(5) + (new Uint8Array(wrongCircuit)[4] === 2 ? 8 : 0);
-      new Uint8Array(wrongCircuit)[digestOffset] ^= 1;
-      const unsupported = ok(await call('prepare', { bytes: wrongCircuit, policy }));
-      rejected(await call('verify', { operationId: unsupported.operationId, phaseToken: unsupported.phaseToken }));
-      const wrongParameters = proof.slice(0);
-      new DataView(wrongParameters).setUint32(digestOffset + 32 + 4, 3);
-      rejected(await call('prepare', { bytes: wrongParameters, policy }));
-      return true;
-    } finally { worker.terminate(); }
   });
 });
 
@@ -651,10 +527,6 @@ test('real signature proofs require explicit capability, mode and retained reque
           throw new Error('Corrupted signature proof accepted or exposed funds metadata');
       }
     }
-    const scalar = await (await fetch('/real/one-key.qpf')).arrayBuffer();
-    const scalarRequest = await (await fetch('/real/one-key.qpr')).arrayBuffer();
-    reject(() => reactor.prepare(scalar, { proofMode: 'signature-possession', expectedRequest: scalarRequest,
-      provider: '', maxLifetimeSeconds: 86400, minConfirmations: 1, minimumTotalSats: 0, maxObservationAgeSeconds: 60 }));
     return true;
   }, process.env.QUIETPROOF_SIGNATURE_MODE === undefined ? null : process.env.QUIETPROOF_SIGNATURE_MODE === '1');
 });
@@ -664,10 +536,10 @@ test('browser time and phase failures prevent crypto and evidence reuse', async 
   await inBrowser(async () => {
     const { instantiateReactor } = await import('/web/wasm/runtime.mjs');
     const reactor = await instantiateReactor(await (await fetch('/quietproof.wasm')).arrayBuffer());
-    const proof = await (await fetch('/real/one-key.qpf')).arrayBuffer();
-    const request = await (await fetch('/real/one-key.qpr')).arrayBuffer();
+    const proof = await (await fetch('/real/signature-p2wpkh.qpf')).arrayBuffer();
+    const request = await (await fetch('/real/signature-p2wpkh.qpr')).arrayBuffer();
     const metadata = reactor.inspect(request);
-    const policy = { expectedRequest: request, provider: '', maxLifetimeSeconds: 3600,
+    const policy = { expectedRequest: request, provider: '', maxLifetimeSeconds: 86400,
       minConfirmations: 1, minimumTotalSats: 0, maxObservationAgeSeconds: 60 };
     let rejected = false;
     const prepared = reactor.prepare(proof, policy), original = Date.now;

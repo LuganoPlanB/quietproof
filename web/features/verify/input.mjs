@@ -24,20 +24,11 @@ function publicArtifact(bytes) {
 }
 
 export function expectedPolicy(options, expectedRequest) {
-  if (options.proofMode === 'signature-possession' && options.mode !== 'request')
-    throw new Error('Signature possession requires the independently retained expected .qpr request.');
-  if (options.mode === 'none') return undefined;
-  if (!['request', 'explicit'].includes(options.mode)) throw new Error('Choose an expected policy.');
+  if (options.mode === 'none' && options.proofMode === undefined) return undefined;
+  if (options.mode !== 'request') throw new Error('Signature possession requires the independently retained expected .qpr request.');
+  if (!(expectedRequest instanceof ArrayBuffer)) throw new Error('Choose the independent expected .qpr request.');
   const policy = { maxLifetimeSeconds: '86400', minConfirmations: '1', minimumTotalSats: '0',
-    maxObservationAgeSeconds: '300', provider: 'offline', ...options };
-  if (options.mode === 'request') {
-    if (!(expectedRequest instanceof ArrayBuffer)) throw new Error('Choose the independent expected .qpr request.');
-    policy.expectedRequest = expectedRequest;
-  } else {
-    if (!options.verifier?.trim()) throw new Error('Enter the expected verifier.');
-    if (!['proof-of-control', 'proof-of-funds'].includes(options.purpose)) throw new Error('Choose the expected purpose.');
-    if (!options.confirmed) throw new Error('Confirm the independently chosen message and policy.');
-  }
+    maxObservationAgeSeconds: '300', provider: 'offline', ...options, expectedRequest };
   encodePolicy(policy); // Validate independent fields before reading the proof.
   if (BigInt(policy.maxObservationAgeSeconds) < 1n || BigInt(policy.maxObservationAgeSeconds) > 300n)
     throw new Error('Observation age must be a whole number from 1 to 300 seconds.');
@@ -122,7 +113,7 @@ export function setupProofInput({ wasmUrl = '/wasm/quietproof.wasm', fetch: fetc
       const transfer = requestBytes ? [bytes, requestBytes] : [bytes];
       const result = await call('inspectProofInput', { bytes, policy }, transfer); check();
       if (result.metadata?.verified !== false) throw new Error('Invalid inspection response.');
-      if ((result.metadata.proofMode ?? 'key-knowledge') !== (selected.proofMode ?? 'key-knowledge'))
+      if (result.metadata.proofMode !== selected.proofMode)
         throw new Error('Proof mode does not match the explicitly selected mode. Choose the matching mode and independent request.');
       return { metadata: result.metadata, capabilities: ready.capabilities, binding: result.binding, cryptography: 'not_checked', explorer: 'unavailable' };
     } catch (error) {

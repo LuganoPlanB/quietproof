@@ -12,7 +12,6 @@ struct Options {
   bool theme_override = false;
   bool font_override = false;
   bool settings = false;
-  bool signature_mode = true;
   int pixel_scale = 1;
   int width = 480;
   int height = 720;

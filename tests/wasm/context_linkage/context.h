@@ -4,7 +4,6 @@
 
 // These declarations intentionally expose the pre-existing context by pointer
 // and reference across translation units. A TU-local context cannot link them.
-bool ConsumeLegacyBrowserContext(proofs::QuietProofBrowserVerification&);
 bool PrepareEnabledBrowserSignature(proofs::QuietProofBrowserVerification*,
     const std::vector<uint8_t>&, const proofs::QuietProofBrowserPolicy&, uint64_t);
 bool PrepareDisabledBrowserSignature(proofs::QuietProofBrowserVerification*,

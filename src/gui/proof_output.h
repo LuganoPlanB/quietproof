@@ -1,7 +1,7 @@
 #pragma once
 
 #include "request.h"
-#include "quietproof/envelope.h"
+#include "quietproof/signature_envelope.h"
 
 #include <functional>
 #include <span>
@@ -20,15 +20,9 @@ class VerifiedProof final {
   const uint64_t created_at_;
   friend struct ProofValidation;
 };
-using ProofVerifier = std::function<bool(const proofs::QuietProofEnvelopeV1&)>;
 struct ProofValidation {
   std::shared_ptr<const VerifiedProof> proof;
   std::string error;
-  // The test verifier replaces only cryptographic work; exact statement and
-  // envelope checks remain mandatory. Production uses native PoKCVerifyProof.
-  static ProofValidation Run(std::shared_ptr<const LoadedRequest>,
-      const proofs::QuietProofEnvelopeV1&, const std::function<bool()>& canceled,
-      const ProofVerifier& test_verifier = {});
   static ProofValidation RunSignature(std::shared_ptr<const LoadedRequest>,
       const std::vector<uint8_t>& proof, uint64_t now, const std::function<bool()>& canceled);
 };

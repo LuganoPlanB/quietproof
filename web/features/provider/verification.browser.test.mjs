@@ -19,7 +19,7 @@ before(async () => {
         response.setHeader('Content-Type', 'application/wasm');
         response.end(await readFile(resolve(process.env.QUIETPROOF_WASM))); return;
       }
-      if (/^\/one-key\.(qpf|qpr)$/.test(path)) {
+      if (/^\/signature-p2wpkh\.(qpf|qpr)$/.test(path)) {
         response.end(await readFile(resolve(process.env.QUIETPROOF_WASM_FIXTURES, path.slice(1)))); return;
       }
       const local = resolve(root, '.' + path);
@@ -42,7 +42,7 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
       const result = await page.evaluate(async () => {
         const { setupProvider } = await import('/web/features/provider/discovery.mjs');
         const { decodeInspection } = await import('/web/wasm/codec.mjs');
-        const request = await (await fetch('/one-key.qpr')).arrayBuffer();
+        const request = await (await fetch('/signature-p2wpkh.qpr')).arrayBuffer();
         const inspection = new Uint8Array(61 + request.byteLength);
         inspection.set(new TextEncoder().encode('QWI1')); inspection.set(new Uint8Array(request), 61);
         const manifest = decodeInspection(inspection.buffer), claim = manifest.claims[0];
@@ -64,12 +64,12 @@ for (const [engine, type] of [['chromium', chromium], ['webkit', webkit]]) {
           return new Response(JSON.stringify(value));
         } });
         const policy = { expectedRequest: request, provider: adapter.provider.endpoint,
-          maxLifetimeSeconds: 3600, minConfirmations: 1, minimumTotalSats: claim.amountSats, maxObservationAgeSeconds: 60 };
+          maxLifetimeSeconds: 86400, minConfirmations: 1, minimumTotalSats: claim.amountSats, maxObservationAgeSeconds: 60 };
         try {
-          const result = await adapter.verify({ proof: await (await fetch('/one-key.qpf')).arrayBuffer(),
+          const result = await adapter.verify({ proof: await (await fetch('/signature-p2wpkh.qpf')).arrayBuffer(),
             wasmBytes: await (await fetch('/quietproof.wasm')).arrayBuffer(), policy });
           const validRequests = requests.length;
-          const corrupted = await (await fetch('/one-key.qpf')).arrayBuffer();
+          const corrupted = await (await fetch('/signature-p2wpkh.qpf')).arrayBuffer();
           new Uint8Array(corrupted)[corrupted.byteLength - 1] ^= 1;
           const invalid = await adapter.verify({ proof: corrupted,
             wasmBytes: await (await fetch('/quietproof.wasm')).arrayBuffer(), policy, validated: true });

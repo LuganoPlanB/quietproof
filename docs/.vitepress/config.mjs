@@ -38,28 +38,13 @@ export default defineConfig({
       md.core.ruler.after("inline", "quietproof-included-doc-links", (state) => {
         const sourcePath = state.env.path || "";
         const rewrites =
-          sourcePath.endsWith("technical/pokc.md")
-            ? new Map([
-                ["README.md", "/technical/architecture"],
-                ["./README", "/technical/architecture"],
-                ["docs/security.md", "/security"],
-                ["./docs/security", "/security"],
-                ["spec/README.md", "/technical/sage"],
-                ["./spec/README", "/technical/sage"],
-                ["spec/quietproof-signature-v1.md", "/technical/signature-profile"],
-                ["./spec/quietproof-signature-v1", "/technical/signature-profile"],
-              ])
-            : sourcePath.endsWith("security.md")
+          sourcePath.endsWith("security.md")
               ? new Map([
-                  ["../spec/quietproof-v1.md", "/technical/protocol"],
-                  ["./../spec/quietproof-v1", "/technical/protocol"],
                   ["../spec/quietproof-signature-v1.md", "/technical/signature-profile"],
                   ["./../spec/quietproof-signature-v1", "/technical/signature-profile"],
                 ])
               : sourcePath.endsWith("technical/signature-profile.md")
                 ? new Map([
-                    ["quietproof-v1.md", "/technical/protocol"],
-                    ["./quietproof-v1", "/technical/protocol"],
                     ["signature-profile-v1.json", "/references/signature-profile-v1.json"],
                     ["./signature-profile-v1.json", "/references/signature-profile-v1.json"],
                     ["../scripts/generate_signature_profile.py", "/references/generate_signature_profile.py"],
@@ -131,13 +116,13 @@ export default defineConfig({
         items: [
           { text: "Guide overview", link: "/guide/" },
           { text: "Browser request and verifier", link: "/guide/browser-tool" },
-          { text: "Default native PoSC workflow", link: "/guide/signature-possession" },
+          { text: "Native signature workflow", link: "/guide/signature-possession" },
           { text: "Sparrow on signet", link: "/guide/sparrow" },
           { text: "Stock Core signing", link: "/guide/core-signing" },
           { text: "Linux prover GUI", link: "/guide/native-gui" },
           { text: "How a proof works", link: "/guide/how-it-works" },
           { text: "Auditor workflow", link: "/guide/auditor-workflow" },
-          { text: "Build and legacy PoKC tutorial", link: "/guide/getting-started" },
+          { text: "Start a regtest wallet", link: "/guide/getting-started" },
           { text: "Operations", link: "/operations" },
           { text: "Linux releases", link: "/releases" },
         ],
@@ -147,9 +132,8 @@ export default defineConfig({
         collapsed: false,
         items: [
           { text: "Architecture", link: "/technical/architecture" },
-          { text: "PoKC circuit", link: "/technical/pokc" },
-          { text: "P2SH 2-of-3 circuit", link: "/technical/p2sh-multisig" },
-          { text: "Normative v1 protocol", link: "/technical/protocol" },
+          { text: "Protocol reference", link: "/technical/protocol" },
+          { text: "Signature relation", link: "/technical/signature-profile" },
           { text: "Sage reference model", link: "/technical/sage" },
           { text: "Security claim matrix", link: "/security" },
           { text: "Performance", link: "/performance" },

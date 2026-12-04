@@ -32,8 +32,7 @@ time-limited public proof fixtures. Run the real crypto suites serially and
 keep build concurrency bounded.
 
 Standard reactor/static/release settings enable PoSC. `quietproof-static` is
-the signature-enabled CI artifact; deliberate disabled builds use
-`--no-signature-mode` and `quietproof-static-key-knowledge`. Public packaging
+the signature-enabled CI artifact. Public packaging
 contains no private receipts or wallet material.
 
 The deployable directory is `docs/.vitepress/dist`. It includes

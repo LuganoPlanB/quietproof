@@ -74,6 +74,13 @@ if(BUILD_TESTING)
       ${CMAKE_CURRENT_BINARY_DIR}/signature-ui-artifacts)
     set_tests_properties(quietproof-gui-signature-ui-test PROPERTIES TIMEOUT 900 RUN_SERIAL TRUE LABELS "proof-heavy")
   endif()
+  if(QUIETPROOF_BUILD_SIGNATURE_MODE)
+    add_executable(quietproof-gui-proof-output-test ${PROJECT_SOURCE_DIR}/tests/gui/proof_output_test.cc)
+    target_link_libraries(quietproof-gui-proof-output-test PRIVATE quietproof-gui-node)
+    add_test(NAME quietproof-gui-proof-output-test COMMAND quietproof-gui-proof-output-test
+      ${PROJECT_BINARY_DIR}/tests/wasm-real/signature-p2wpkh.qpf ${CMAKE_CURRENT_BINARY_DIR}/proof-output-artifacts)
+    set_tests_properties(quietproof-gui-proof-output-test PROPERTIES FIXTURES_REQUIRED signature-proof-files LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 900)
+  endif()
   add_executable(quietproof-gui-node-settings-test ${PROJECT_SOURCE_DIR}/tests/gui/node_settings_test.cc)
   target_link_libraries(quietproof-gui-node-settings-test PRIVATE quietproof-gui-node)
   add_test(NAME quietproof-gui-node-settings-test COMMAND quietproof-gui-node-settings-test
@@ -83,44 +90,10 @@ if(BUILD_TESTING)
   add_test(NAME quietproof-gui-request-test COMMAND quietproof-gui-request-test
     ${CMAKE_CURRENT_BINARY_DIR}/request-fixtures)
   find_package(Python3 COMPONENTS Interpreter REQUIRED)
-  add_executable(quietproof-gui-proof-session-test ${PROJECT_SOURCE_DIR}/tests/gui/proof_session_test.cc)
-  target_link_libraries(quietproof-gui-proof-session-test PRIVATE quietproof-gui-node)
-  add_test(NAME quietproof-gui-proof-session-test
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/gui/proof_session_fixture.py
-      $<TARGET_FILE:quietproof-gui-proof-session-test> ${CMAKE_CURRENT_BINARY_DIR}/proof-session-artifacts)
-  set_tests_properties(quietproof-gui-proof-session-test PROPERTIES TIMEOUT 600)
-  set_tests_properties(quietproof-gui-proof-session-test PROPERTIES FIXTURES_SETUP gui-proof-files)
-  add_executable(quietproof-gui-proof-output-test ${PROJECT_SOURCE_DIR}/tests/gui/proof_output_test.cc)
-  target_link_libraries(quietproof-gui-proof-output-test PRIVATE quietproof-gui-node)
-  add_test(NAME quietproof-gui-proof-output-test
-    COMMAND quietproof-gui-proof-output-test ${CMAKE_CURRENT_BINARY_DIR}/proof-session-artifacts/native.qpf
-      ${CMAKE_CURRENT_BINARY_DIR}/proof-output-artifacts)
-  set_tests_properties(quietproof-gui-proof-output-test PROPERTIES TIMEOUT 120 FIXTURES_REQUIRED gui-proof-files)
-  add_test(NAME quietproof-gui-proof-save-ui-test
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/gui/proof_save_ui_test.py
-      $<TARGET_FILE:quietproof-prover-gui> $<TARGET_FILE:quietproof-gui-proof-output-test> $<TARGET_FILE:quietproof-cli>
-      ${CMAKE_CURRENT_BINARY_DIR}/proof-session-artifacts/native.qpf ${CMAKE_CURRENT_BINARY_DIR}/proof-save-ui-artifacts)
-  set_tests_properties(quietproof-gui-proof-save-ui-test PROPERTIES TIMEOUT 600 FIXTURES_REQUIRED gui-proof-files)
-  add_test(NAME quietproof-gui-proof-ui-test
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/gui/proof_ui_test.py
-      $<TARGET_FILE:quietproof-prover-gui> $<TARGET_FILE:quietproof-gui-wallet-session-test>
-      ${CMAKE_CURRENT_BINARY_DIR}/proof-ui-artifacts)
-  set_tests_properties(quietproof-gui-proof-ui-test PROPERTIES TIMEOUT 120)
   add_executable(quietproof-gui-private-input-test ${PROJECT_SOURCE_DIR}/tests/gui/private_input_test.cc)
   target_link_libraries(quietproof-gui-private-input-test PRIVATE quietproof-gui-node)
   add_test(NAME quietproof-gui-private-input-test COMMAND quietproof-gui-private-input-test)
   set_tests_properties(quietproof-gui-private-input-test PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy;SDL_RENDER_DRIVER=software" TIMEOUT 15)
-  add_executable(quietproof-gui-wallet-session-test ${PROJECT_SOURCE_DIR}/tests/gui/wallet_session_test.cc)
-  target_link_libraries(quietproof-gui-wallet-session-test PRIVATE quietproof-gui-node)
-  add_test(NAME quietproof-gui-wallet-session-test
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/gui/wallet_session_fixture.py
-      $<TARGET_FILE:quietproof-gui-wallet-session-test> ${CMAKE_CURRENT_BINARY_DIR}/wallet-session-artifacts)
-  set_tests_properties(quietproof-gui-wallet-session-test PROPERTIES TIMEOUT 120)
-  add_test(NAME quietproof-gui-private-input-ui-test
-    COMMAND ${Python3_EXECUTABLE} ${PROJECT_SOURCE_DIR}/tests/gui/private_input_ui_test.py
-      $<TARGET_FILE:quietproof-prover-gui> $<TARGET_FILE:quietproof-gui-wallet-session-test>
-      ${CMAKE_CURRENT_BINARY_DIR}/private-input-artifacts)
-  set_tests_properties(quietproof-gui-private-input-ui-test PROPERTIES TIMEOUT 600)
   add_executable(quietproof-gui-node-probe-test ${PROJECT_SOURCE_DIR}/tests/gui/node_probe_test.cc)
   target_link_libraries(quietproof-gui-node-probe-test PRIVATE quietproof-gui-node)
   add_test(NAME quietproof-gui-node-probe-test

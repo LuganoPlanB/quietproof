@@ -85,15 +85,10 @@ if(QUIETPROOF_BUILD_RPC)
     DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/LongfellowZKQuietProof)
 endif()
 
-option(QUIETPROOF_ENABLE_BITCOIN_REGTEST_TEST
-  "Run isolated proof-heavy workflows against explicitly supplied Core 28 and 30" OFF)
 option(QUIETPROOF_ENABLE_CORE32_SIGNING_TEST
   "Run the isolated stock Core 32.1 signing qualification (test-only oracle)" OFF)
 if(QUIETPROOF_ENABLE_CORE32_SIGNING_TEST AND (NOT BUILD_TESTING OR CMAKE_SYSTEM_NAME STREQUAL "WASI"))
   message(FATAL_ERROR "Core 32 signing qualification requires native BUILD_TESTING=ON")
-endif()
-if(QUIETPROOF_ENABLE_BITCOIN_REGTEST_TEST AND NOT QUIETPROOF_BUILD_RPC)
-  message(FATAL_ERROR "Live regtest requires QUIETPROOF_BUILD_RPC")
 endif()
 
 if(QUIETPROOF_BUILD_CLI)
@@ -156,7 +151,7 @@ write_basic_package_version_file(${CMAKE_CURRENT_BINARY_DIR}/LongfellowZKQuietPr
 install(FILES ${CMAKE_CURRENT_BINARY_DIR}/LongfellowZKQuietProofConfig.cmake
   ${CMAKE_CURRENT_BINARY_DIR}/LongfellowZKQuietProofConfigVersion.cmake
   DESTINATION ${CMAKE_INSTALL_LIBDIR}/cmake/LongfellowZKQuietProof)
-install(FILES README.md pokc.md
+install(FILES README.md
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/LongfellowZKQuietProof)
 install(DIRECTORY docs/
   DESTINATION ${CMAKE_INSTALL_DATADIR}/doc/LongfellowZKQuietProof/docs
@@ -213,12 +208,10 @@ if(BUILD_TESTING)
       --rpc-enabled "${QUIETPROOF_BUILD_RPC}"
       --signature-enabled "${QUIETPROOF_BUILD_SIGNATURE_MODE}"
       --generator "${CMAKE_GENERATOR}")
-  option(QUIETPROOF_ENABLE_POKC_SAGE_TEST
-    "Run the Sage 10.6 reference model (requires Sage or Docker)" OFF)
   option(QUIETPROOF_ENABLE_POSC_SAGE_TEST
     "Run the PoSC Sage 10.6 reference model (requires Sage or Docker)" OFF)
 
-  function(add_pokc_test target source)
+  function(add_quietproof_test target source)
     add_executable(${target} ${source})
     target_link_libraries(${target} PRIVATE LongfellowZKQuietProof::quietproof)
     add_test(NAME ${target} COMMAND ${target} ${ARGN})
@@ -290,6 +283,9 @@ if(BUILD_TESTING)
     add_executable(quietproof-rpc-test tests/quietproof/bitcoin_rpc_test.cc)
     target_include_directories(quietproof-rpc-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(quietproof-rpc-test PRIVATE LongfellowZKQuietProof::rpc)
+    if(QUIETPROOF_BUILD_SIGNATURE_MODE)
+      target_link_libraries(quietproof-rpc-test PRIVATE LongfellowZKQuietProof::signature)
+    endif()
     add_test(NAME quietproof-rpc-test COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/rpc_http_fixture.py
       $<TARGET_FILE:quietproof-rpc-test>)
@@ -313,53 +309,11 @@ if(BUILD_TESTING)
         TIMEOUT 180 RUN_SERIAL TRUE LABELS "bitcoin-core32;signature-reference")
     endif()
   endif()
-  if(QUIETPROOF_ENABLE_BITCOIN_REGTEST_TEST)
-    set(QUIETPROOF_CORE28_DIR "" CACHE PATH "Directory containing Core 28 bitcoind and bitcoin-cli")
-    set(QUIETPROOF_CORE30_DIR "" CACHE PATH "Directory containing Core 30 bitcoind and bitcoin-cli")
-    foreach(version IN ITEMS 28 30)
-      foreach(program IN ITEMS bitcoind bitcoin-cli)
-        if(NOT EXISTS "${QUIETPROOF_CORE${version}_DIR}/${program}")
-          message(FATAL_ERROR "Regtest requires QUIETPROOF_CORE${version}_DIR containing ${program}")
-        endif()
-      endforeach()
-    endforeach()
-    add_executable(quietproof-rpc-api-driver tests/quietproof/rpc_api_driver.cc)
-    target_link_libraries(quietproof-rpc-api-driver PRIVATE LongfellowZKQuietProof::rpc)
-    add_executable(quietproof-regtest-driver tests/quietproof/regtest_rpc_test.cc)
-    target_link_libraries(quietproof-regtest-driver PRIVATE LongfellowZKQuietProof::rpc)
-    add_test(NAME quietproof-regtest-rpc-test COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/regtest_rpc_test.py
-      --core28 "${QUIETPROOF_CORE28_DIR}" --core30 "${QUIETPROOF_CORE30_DIR}"
-      --cli $<TARGET_FILE:quietproof-cli>
-      --api-driver $<TARGET_FILE:quietproof-rpc-api-driver>
-      --driver $<TARGET_FILE:quietproof-regtest-driver>)
-    set_tests_properties(quietproof-regtest-rpc-test PROPERTIES
-      LABELS "bitcoin-regtest;proof-heavy" RUN_SERIAL TRUE TIMEOUT 14400)
-  else()
-    add_test(NAME quietproof-regtest-rpc-test COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/regtest_rpc_test.py --not-enabled)
-    set_tests_properties(quietproof-regtest-rpc-test PROPERTIES
-      LABELS "bitcoin-regtest;proof-heavy" SKIP_RETURN_CODE 77)
-  endif()
-  add_pokc_test(pokc-test tests/quietproof/pokc_test.cc)
-  add_test(NAME pokc-timestamp-test COMMAND pokc-test --timestamp-roundtrip)
-  set_tests_properties(pokc-timestamp-test PROPERTIES
-    LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 600)
-  add_pokc_test(p2sh-multisig-test tests/quietproof/p2sh_multisig_test.cc)
-  add_test(NAME p2sh-multisig-proof-test COMMAND p2sh-multisig-test --proofs)
-  set_tests_properties(p2sh-multisig-proof-test PROPERTIES
-    LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 1800)
-  file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/tests/results")
-  set_tests_properties(pokc-test PROPERTIES
-    WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
-    LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 1800)
-  add_pokc_test(compressed-key-sha256-test tests/quietproof/compressed_key_sha256_test.cc)
-  add_pokc_test(key-ownership-test tests/quietproof/key_ownership_test.cc)
-  add_pokc_test(ripemd160-test tests/quietproof/ripemd160_test.cc)
-  add_pokc_test(quietproof-protocol-test tests/quietproof/protocol_test.cc)
-  add_pokc_test(quietproof-signature-statement-disabled-test tests/quietproof/signature_statement_test.cc
+  add_quietproof_test(compressed-key-sha256-test tests/quietproof/compressed_key_sha256_test.cc)
+  add_quietproof_test(ripemd160-test tests/quietproof/ripemd160_test.cc)
+  add_quietproof_test(quietproof-signature-statement-disabled-test tests/quietproof/signature_statement_test.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
-  add_pokc_test(quietproof-signature-profiles-v4-disabled-test tests/quietproof/signature_profiles_v4_test.cc
+  add_quietproof_test(quietproof-signature-profiles-v4-disabled-test tests/quietproof/signature_profiles_v4_test.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
   add_executable(quietproof-bitcoin-message-disabled-driver tests/quietproof/bitcoin_message_test.cc)
   target_link_libraries(quietproof-bitcoin-message-disabled-driver PRIVATE LongfellowZKQuietProof::quietproof)
@@ -369,7 +323,7 @@ if(BUILD_TESTING)
     --work ${CMAKE_CURRENT_BINARY_DIR}/tests/results --disabled)
   set_tests_properties(quietproof-bitcoin-message-disabled-test PROPERTIES TIMEOUT 120)
   add_executable(quietproof-signature-proof-disabled-test tests/quietproof/signature_proof_test.cc)
-  add_pokc_test(quietproof-signature-verifier-disabled-test tests/quietproof/signature_verifier_test.cc
+  add_quietproof_test(quietproof-signature-verifier-disabled-test tests/quietproof/signature_verifier_test.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
   target_link_libraries(quietproof-signature-proof-disabled-test PRIVATE LongfellowZKQuietProof::quietproof)
   add_test(NAME quietproof-signature-proof-disabled-test COMMAND ${Python3_EXECUTABLE}
@@ -377,9 +331,9 @@ if(BUILD_TESTING)
     --driver $<TARGET_FILE:quietproof-signature-proof-disabled-test>
     --work ${CMAKE_CURRENT_BINARY_DIR}/tests/results --disabled)
   set_tests_properties(quietproof-signature-proof-disabled-test PROPERTIES TIMEOUT 30)
-  add_pokc_test(quietproof-signature-codec-disabled-test tests/quietproof/signature_codec_test.cc
+  add_quietproof_test(quietproof-signature-codec-disabled-test tests/quietproof/signature_codec_test.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
-  add_pokc_test(quietproof-signature-envelope-disabled-test tests/quietproof/signature_envelope_test.cc
+  add_quietproof_test(quietproof-signature-envelope-disabled-test tests/quietproof/signature_envelope_test.cc
     ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
   add_executable(quietproof-signature-receipt-disabled-driver tests/quietproof/signature_receipt_driver.cc)
   target_link_libraries(quietproof-signature-receipt-disabled-driver PRIVATE LongfellowZKQuietProof::quietproof)
@@ -396,10 +350,10 @@ if(BUILD_TESTING)
       --driver $<TARGET_FILE:quietproof-bitcoin-message-driver>
       --cli $<TARGET_FILE:quietproof-cli> --work ${CMAKE_CURRENT_BINARY_DIR}/tests/results)
     set_tests_properties(quietproof-bitcoin-message-test PROPERTIES TIMEOUT 120)
-    add_pokc_test(quietproof-signature-envelope-test tests/quietproof/signature_envelope_test.cc
+    add_quietproof_test(quietproof-signature-envelope-test tests/quietproof/signature_envelope_test.cc
       ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
     target_link_libraries(quietproof-signature-envelope-test PRIVATE LongfellowZKQuietProof::signature)
-    add_pokc_test(quietproof-signature-profiles-v4-test tests/quietproof/signature_profiles_v4_test.cc
+    add_quietproof_test(quietproof-signature-profiles-v4-test tests/quietproof/signature_profiles_v4_test.cc
       ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
     target_link_libraries(quietproof-signature-profiles-v4-test PRIVATE LongfellowZKQuietProof::signature)
     add_executable(quietproof-signature-receipt-driver tests/quietproof/signature_receipt_driver.cc)
@@ -415,10 +369,10 @@ if(BUILD_TESTING)
         --core32 ${QUIETPROOF_CORE32_DIR} --oracle $<TARGET_FILE:quietproof-signing-oracle>)
       set_tests_properties(quietproof-signature-receipt-core-test PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE LABELS "bitcoin-core32;signature-reference")
     endif()
-    add_pokc_test(quietproof-signature-statement-test tests/quietproof/signature_statement_test.cc
+    add_quietproof_test(quietproof-signature-statement-test tests/quietproof/signature_statement_test.cc
       ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
     target_link_libraries(quietproof-signature-statement-test PRIVATE LongfellowZKQuietProof::signature)
-    add_pokc_test(quietproof-signature-codec-test tests/quietproof/signature_codec_test.cc
+    add_quietproof_test(quietproof-signature-codec-test tests/quietproof/signature_codec_test.cc
       ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
     target_link_libraries(quietproof-signature-codec-test PRIVATE LongfellowZKQuietProof::signature)
     add_test(NAME quietproof-signature-codec-reference-test COMMAND ${Python3_EXECUTABLE}
@@ -468,15 +422,6 @@ if(BUILD_TESTING)
       endforeach()
     endforeach()
   endif()
-  add_pokc_test(quietproof-challenge-test tests/quietproof/challenge_test.cc)
-  add_pokc_test(quietproof-browser-codec-test tests/wasm/codec_test.cc)
-  add_pokc_test(quietproof-browser-verifier-test tests/wasm/verifier_test.cc
-    ${CMAKE_CURRENT_BINARY_DIR}/tests/wasm-real)
-  set_tests_properties(quietproof-browser-verifier-test PROPERTIES
-    LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 600)
-  # Explicit fixture generator: public disposable scalars; never part of WASM.
-  add_executable(quietproof-browser-fixtures tests/wasm/proof_fixtures.cc)
-  target_link_libraries(quietproof-browser-fixtures PRIVATE LongfellowZKQuietProof::quietproof)
   add_executable(quietproof-browser-signature-test tests/wasm/signature_verifier_test.cc)
   target_link_libraries(quietproof-browser-signature-test PRIVATE LongfellowZKQuietProof::quietproof)
   if(QUIETPROOF_BUILD_SIGNATURE_MODE)
@@ -489,7 +434,7 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/signature_fixtures.py
     --driver $<TARGET_FILE:quietproof-browser-signature-test>
     --output ${CMAKE_CURRENT_BINARY_DIR}/tests/wasm-real ${_qp_browser_disabled})
-  set_tests_properties(quietproof-browser-signature-test PROPERTIES
+  set_tests_properties(quietproof-browser-signature-test PROPERTIES FIXTURES_SETUP signature-proof-files
     LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 7200)
   add_executable(quietproof-browser-context-linkage-test
     tests/wasm/context_linkage/main.cc tests/wasm/context_linkage/disabled.cc)
@@ -541,14 +486,6 @@ if(BUILD_TESTING)
     set_tests_properties(quietproof-browser-context-proof-test PROPERTIES
       DEPENDS quietproof-browser-signature-test LABELS "proof-heavy" RUN_SERIAL TRUE TIMEOUT 600)
   endif()
-  add_pokc_test(quietproof-integration-test tests/quietproof/integration_test.cc)
-  add_pokc_test(pokc-sage-test tests/quietproof/pokc_sage_vector_test.cc
-    ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/testdata/pokc_sage_vectors.json)
-  add_test(NAME quietproof-cli-test COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/cli_test.sh $<TARGET_FILE:quietproof-cli>)
-  add_test(NAME quietproof-cli-context-test COMMAND ${Python3_EXECUTABLE}
-    ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/cli_context_test.py $<TARGET_FILE:quietproof-cli>
-    --rpc-enabled ${QUIETPROOF_BUILD_RPC})
-  set_tests_properties(quietproof-cli-context-test PROPERTIES TIMEOUT 180)
   set(_signature_cli_capability)
   if(NOT QUIETPROOF_BUILD_SIGNATURE_MODE)
     set(_signature_cli_capability --disabled)
@@ -609,37 +546,15 @@ if(BUILD_TESTING)
     ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/rpc_http_fixture.py
     $<TARGET_FILE:quietproof-cli> ${_quietproof_cli_rpc_mode})
   set_tests_properties(quietproof-cli-rpc-test PROPERTIES TIMEOUT 60)
-  if(QUIETPROOF_BUILD_RPC)
-    add_test(NAME quietproof-wallet-export-test COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/wallet_export_test.py $<TARGET_FILE:quietproof-cli>)
-    set_tests_properties(quietproof-wallet-export-test PROPERTIES
-      TIMEOUT 300 LABELS "proof-heavy" RUN_SERIAL TRUE)
-  endif()
-  add_test(NAME quietproof-prove-feedback-test
-    COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/prove_feedback_test.py $<TARGET_FILE:quietproof-cli>)
   add_executable(quietproof-progress-test tests/quietproof/proof_progress_test.cc)
   target_compile_features(quietproof-progress-test PRIVATE cxx_std_20)
   target_include_directories(quietproof-progress-test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_link_libraries(quietproof-progress-test PRIVATE Threads::Threads)
   add_test(NAME quietproof-progress-test COMMAND quietproof-progress-test)
   set_tests_properties(quietproof-progress-test PROPERTIES TIMEOUT 10)
-  add_test(NAME pokc-vector-generation-test
-    COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/pokc_vector_generation_test.py)
-  add_test(NAME quietproof-spec-test
-    COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_quietproof_spec.py)
-  add_test(NAME quietproof-naming-test
-    COMMAND ${Python3_EXECUTABLE}
-      ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/naming_test.py)
   add_test(NAME posc-reference-contract-test
     COMMAND ${Python3_EXECUTABLE}
       ${CMAKE_CURRENT_SOURCE_DIR}/tests/quietproof/posc_reference_contract_test.py)
-  if(QUIETPROOF_ENABLE_POKC_SAGE_TEST)
-    add_test(NAME pokc-sage-reference-test
-      COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_pokc_sage.sh)
-  endif()
   if(QUIETPROOF_ENABLE_POSC_SAGE_TEST)
     add_test(NAME posc-sage-reference-test
       COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/scripts/run_posc_sage.py)

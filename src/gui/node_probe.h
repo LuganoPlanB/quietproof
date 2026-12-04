@@ -9,9 +9,7 @@
 #include <thread>
 
 namespace quietproof::gui {
-struct WalletSessionJob;
 struct WalletSessionResult;
-struct ProofJob;
 struct SignatureJob;
 class PrivateInput;
 enum class ProofStage { Preflight, Unlock, Validation, Prove, Completion, Verify };
@@ -62,10 +60,8 @@ class NodeProbeWorker {
   NodeProbeWorker();
   ~NodeProbeWorker();
   bool Start(NodeProbeJob);
-  bool StartWallet(WalletSessionJob, std::unique_ptr<PrivateInput>);
-  bool StartProof(ProofJob, std::unique_ptr<PrivateInput>);
   bool StartSignature(SignatureJob);
-  bool StartValidation(ValidationJob, ProofVerifier test_verifier = {});
+  bool StartValidation(ValidationJob);
   bool StartSave(SaveJob, SaveHooks hooks = {});
   std::unique_ptr<SaveResult> PollSave();
   void CancelWallet() { canceled_.store(true); }

@@ -1,6 +1,6 @@
 ---
-title: Sage reference models
-description: Independent executable mathematical oracles for PoKC key control and PoSC signature custody.
+title: Sage reference model
+description: Independent executable mathematical oracle for signature custody.
 outline: deep
 ---
 

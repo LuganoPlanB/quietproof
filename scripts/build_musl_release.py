@@ -38,8 +38,6 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--version', required=True)
     parser.add_argument('--jobs', type=int, default=2)
-    parser.add_argument('--signature-mode', action=argparse.BooleanOptionalAction, default=True,
-                        help='Include signature possession (default); --no-signature-mode builds legacy PoKC only')
     args = parser.parse_args()
     if not re.fullmatch(r'(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)', args.version):
         parser.error('--version must be a stable semantic version without v')
@@ -94,7 +92,7 @@ def main():
         # Static executables cannot honor LD_PRELOAD; native dynamic builds
         # retain these file-I/O fault controls in the independent full gate.
         '-DQUIETPROOF_ENABLE_CLI_PRELOAD_TEST=OFF',
-        '-DQUIETPROOF_BUILD_SIGNATURE_MODE=' + ('ON' if args.signature_mode else 'OFF'),
+        '-DQUIETPROOF_BUILD_SIGNATURE_MODE=ON',
         '-DQUIETPROOF_BUILD_WASM=OFF')
     run('cmake', '--build', build, '--parallel', args.jobs)
     # Package consumers need their own toolchain setup; proof-heavy and live
@@ -107,7 +105,7 @@ def main():
         raise RuntimeError('Binary version does not match the release')
     run(binary, '--help', stdout=subprocess.DEVNULL)
 
-    name = f'quietproof-v{args.version}-linux-x86_64-musl' + ('' if args.signature_mode else '-key-knowledge')
+    name = f'quietproof-v{args.version}-linux-x86_64-musl'
     stage = work / name
     (stage / 'bin').mkdir(parents=True, exist_ok=True)
     shutil.copy2(binary, stage / 'bin/quietproof')
@@ -120,8 +118,8 @@ def main():
                 'sourceDirty': bool(output('git', '-C', ROOT, 'status', '--porcelain', '--untracked-files=no')),
                 'longfellowCommit': pin, 'compiler': output(cxx, '--version').splitlines()[0],
                 'rpc': True, 'static': True,
-                'signatureConstraintsBuilt': args.signature_mode,
-                'signatureMode': args.signature_mode,
+                'signatureConstraintsBuilt': True,
+                'signatureMode': True,
                 'qualification': {'scope': 'musl non-proof CTest; full native/browser gates are separate',
                                   'excludedLabels': ['proof-heavy'],
                                   'excludedTests': ['quietproof-package-test'],

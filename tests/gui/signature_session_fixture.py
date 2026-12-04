@@ -40,11 +40,9 @@ def fixtures(root, cli, profile='bip322-p2wpkh'):
     other=bytearray(wire);other[nonce]^=1;(root/'other-request.qpr').write_bytes(other)
     for name, offset, value in [('v3',4,3),('unknown-profile',8,255),('future-profile',9,2)]:
         changed=bytearray(wire);changed[offset]=value;(root/(name+'.qpr')).write_bytes(changed)
-    (root/'legacy.qpr').unlink(missing_ok=True)
-    claim=request['claims'][0]
-    subprocess.run([str(cli),'challenge','create','--proof-mode','key-knowledge','--network','regtest',
-        '--claim',f"{claim['txid_display']}:{claim['vout']}:{claim['amount_sats']}:{claim['program']}",
-        '--output',str(root/'legacy.qpr')],check=True,capture_output=True)
+    retired = bytearray(wire)
+    retired[4] = 2
+    (root/'legacy.qpr').write_bytes(retired)
 
 
 if __name__ == '__main__':

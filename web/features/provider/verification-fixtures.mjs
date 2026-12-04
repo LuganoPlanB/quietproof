@@ -10,7 +10,7 @@ export function verificationHarness({ change, respond, invalid = false, policyEr
   const claim = { txid: fixtures.txid, vout: 0, amountSats: '12345', scriptKind: 'p2wpkh', program: fixtures.program };
   const manifestClaims = claims ?? [claim];
   const requests = [], workers = [], evidence = [];
-  const policy = { network, verifier: 'test', purpose: 'proof-of-funds', message: '',
+  const policy = { expectedRequest: new Uint8Array([1]).buffer, network, verifier: 'test', purpose: 'proof-of-funds', message: '',
     provider: network === 'mainnet' ? 'https://blockstream.info/api' : 'https://blockstream.info/signet/api',
     maxLifetimeSeconds: 3600, minConfirmations: 1, minimumTotalSats: 12345, maxObservationAgeSeconds: 60 };
   class FixtureWorker extends EventTarget {

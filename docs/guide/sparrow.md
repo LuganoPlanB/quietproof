@@ -23,8 +23,6 @@ For stock Core signing, see [the Core companion](./core-signing).
 
 PoSC proves custody of a request-bound signature, including delegated custody.
 It does not prove private-key knowledge, exclusive control or signing time.
-PoSC is the standard CLI/build/browser/native receipt-GUI default; legacy PoKC
-requires explicit `--proof-mode key-knowledge`.
 
 ## Prepare an isolated wallet
 

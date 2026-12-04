@@ -30,11 +30,11 @@ int main(int argc,char** argv) {
     const auto clock = [] { return static_cast<int64_t>(std::time(nullptr)); };
     SignatureJob job{17,request.loaded,root/"receipt.qpa"};
     const auto canceled = RunSignatureSession(job,[] { return true; },clock);
-    require(canceled.status == WalletSessionStatus::Canceled && !canceled.verified && !canceled.key);
+    require(canceled.status == WalletSessionStatus::Canceled && !canceled.verified);
     require(disabled != proofs::kQuietProofSignatureModeEnabled);
     if (disabled) {
       const auto unavailable=RunSignatureSession(job,[] { return false; },clock);
-      require(unavailable.status==WalletSessionStatus::Failed && !unavailable.verified && !unavailable.key);
+      require(unavailable.status==WalletSessionStatus::Failed && !unavailable.verified);
       require(unavailable.error.message.find("unsupported")!=std::string::npos);
       require(ProofValidation::RunSignature(request.loaded,{},clock(),[] { return false; }).error.find("unsupported")!=std::string::npos);
       std::cout << checks << " GUI disabled profile/receipt/no-fallback checks passed\n";
@@ -45,7 +45,7 @@ int main(int argc,char** argv) {
     for (const auto path : {"missing.qpa","wrong.qpa","wrong-profile.qpa","v3.qpa","oversized.qpa","link.qpa","fifo.qpa"}) {
       job.receipt_path=root/path;
       const auto result=RunSignatureSession(job,[] { return false; },clock);
-      require(result.status == WalletSessionStatus::Failed && !result.verified && !result.key);
+      require(result.status == WalletSessionStatus::Failed && !result.verified);
       require(result.revision==17);
     }
     for(const auto path:{"v3.qpr","unknown-profile.qpr","future-profile.qpr"}){
@@ -60,7 +60,7 @@ int main(int argc,char** argv) {
     auto stopped=RunSignatureSession(job,[&]{return stop;},clock,[&](const ProofEvent& event){
       ++stages;if(event.stage==ProofStage::Prove)stop=true;
     });
-    require(stopped.status==WalletSessionStatus::Canceled && !stopped.verified && !stopped.key && stages==2);
+    require(stopped.status==WalletSessionStatus::Canceled && !stopped.verified && stages==2);
     ShellState state;state.request.loaded=request.loaded;state.node_probe.revision=job.revision;
     state.signature_job=job;state.wallet_busy=true;
     state.InvalidateNodeProbe();
@@ -74,14 +74,7 @@ int main(int argc,char** argv) {
     }
     chmod(job.receipt_path.c_str(),0600);
     RequestState legacy; legacy.Open(root/"legacy.qpr");
-    require(legacy.loaded && !legacy.loaded->signature);
-    job.request=legacy.loaded;
-    require(RunSignatureSession(job,[] { return false; },clock).status == WalletSessionStatus::Failed);
-    auto config=ConfigureNode({},request.loaded->Network(),nullptr);
-    require(bool(config));
-    WalletSessionJob old{18,*config,request.loaded,std::string("must-not-contact"),true};
-    require(RunWalletSession(old,{},[] { return false; },clock).status == WalletSessionStatus::Failed);
-    require(!ProofValidation::Run(request.loaded,{},[] { return false; },[](const auto&) { return true; }).proof);
+    require(!legacy.loaded && legacy.error == RequestError::Unsupported);
     require(RequestWindowAt(*request.loaded,clock()) == RequestWindow::Valid);
     require(InspectRequest(*request.loaded).statement_version == 4);
     const auto review=InspectRequest(*request.loaded);

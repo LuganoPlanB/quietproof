@@ -9,7 +9,7 @@ old private receipts are rejected; fresh v4 artifacts are required.
 The closed table recognizes BIP322 ECDSA and compressed-P2PKH Bitcoin Signed
 Message procedures. Recognizing a wire tuple is separate from implementing its
 signer/import adapter: unsupported operations fail without another procedure,
-key export, automatic unlock or proof-mode fallback. PoKC remains explicit.
+key export, automatic unlock or proof-mode fallback.
 
 ## 1. Claim and scope
 
@@ -165,9 +165,7 @@ receipt. Compressed keys and low-S are mandatory for both supported kinds.
 
 ## Qualification and privacy limits
 
-Current local evidence distinguishes scalar key knowledge from delegatable
-request-signature knowledge. A new proof/timestamp does not establish signing
-time. Unspent checked value is not immediately spendable, reserved or solvent.
+Anyone with the authorizing signature can generate a proof for that request. The proof timestamp does not establish when the wallet signed. Unspent checked value is not immediately spendable, reserved or solvent.
 Pruned nodes may qualify current UTXO evidence under explicit validated-node readiness; the
 bundled provider cannot supply authenticated historical/pruned-away history.
 An unvalidated active AssumeUTXO snapshot fails even with a validated background

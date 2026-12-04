@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setupRequest, setupDownload } from './download.mjs';
-const options = { network: 'mainnet', verifier: 'Auditor', purpose: 'proof-of-control', message: '', lifetimeSeconds: '300',
+const options = { signingKind: 'p2wpkh', signatureProfile: 1, signatureProfileVersion: 1, network: 'mainnet', verifier: 'Auditor', purpose: 'proof-of-control', message: '', lifetimeSeconds: '300',
   claims: [{ txid: '11'.repeat(32), vout: 0, amountSats: '123', scriptKind: 'p2wpkh', program: '22'.repeat(20) }] };
 const fetcher = async () => new Response(new Uint8Array([1]));
 

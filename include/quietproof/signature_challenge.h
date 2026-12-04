@@ -95,8 +95,6 @@ static inline bool CreateQuietProofSignatureChallengeWithSources(
 }
 }  // namespace quietproof_detail
 
-// Calling this separate operation explicitly selects signature mode. A parsed
-// request cannot enable it. Defaults of CreateQuietProofChallenge stay intact.
 static inline bool CreateQuietProofSignatureChallenge(
     const std::vector<QuietProofClaimV1>& claims,
     const QuietProofSignatureChallengeOptions& options,

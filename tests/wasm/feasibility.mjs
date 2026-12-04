@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { gzipSync, brotliCompressSync } from 'node:zlib';
 import os from 'node:os';
-import { REQUIRED_ENGINES, REQUIRED_KEYS, SIGNATURE_KEYS, requiredKeys, DIAGNOSTIC_ENGINES, parseSelection, assessCoverage } from './coverage.mjs';
+import { REQUIRED_ENGINES, REQUIRED_KEYS, DIAGNOSTIC_ENGINES, parseSelection, assessCoverage } from './coverage.mjs';
 import { cappedMemoryArtifact, RESOURCE_BUDGETS } from './resources.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -19,7 +19,7 @@ if (!destination) throw new Error('QUIETPROOF_FEASIBILITY_REPORT is required.');
 const engineNames = parseSelection(process.env.QUIETPROOF_ENGINES, REQUIRED_ENGINES,
   [...REQUIRED_ENGINES, ...DIAGNOSTIC_ENGINES], 'engine');
 const signatureMode = process.env.QUIETPROOF_SIGNATURE_MODE === '1';
-const keyNames = parseSelection(process.env.QUIETPROOF_KEYS, requiredKeys(signatureMode), [...REQUIRED_KEYS, ...SIGNATURE_KEYS], 'key');
+const keyNames = parseSelection(process.env.QUIETPROOF_KEYS, REQUIRED_KEYS, REQUIRED_KEYS, 'key');
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const wasm = readFileSync(artifact);
 const cappedWasm = cappedMemoryArtifact(wasm);
@@ -58,7 +58,7 @@ const server = createServer((request, response) => {
     }
     let local;
     if (path === '/quietproof.wasm') { local = artifact; response.setHeader('Content-Type', 'application/wasm'); }
-    else if (/^\/fixtures\/(one-key|signature-p2pkh|signature-p2wpkh|signature-mixed|signature-max16)\.(qpf|qpr)$/.test(path)) local = resolve(fixtures, basename(path));
+    else if (/^\/fixtures\/(signature-p2pkh|signature-p2wpkh|signature-mixed|signature-max16)\.(qpf|qpr)$/.test(path)) local = resolve(fixtures, basename(path));
     else if (/^\/(web\/wasm\/[a-z]+|tests\/wasm\/(measured-worker|resources))\.mjs$/.test(path)) {
       local = resolve(root, '.' + path); response.setHeader('Content-Type', 'text/javascript');
     } else if (site && (path === '/' || /^\/assets\/[a-zA-Z0-9_.-]+\.(js|css|woff2)$/.test(path))) {
@@ -145,7 +145,7 @@ try {
               { fetch, check() {}, label: 'qualification' });
             const loadMs = performance.now() - start, initializeStart = performance.now();
             const ready = await api.send('initialize', { bytes }).result;
-            if (key.startsWith('signature-') && ready.capabilities?.signaturePossession !== true)
+            if (ready.capabilities?.signaturePossession !== true)
               throw new Error('Required signature capability unavailable; no fallback.');
             const initializeMs = performance.now() - initializeStart;
             records.push({ label: capped ? 'controlled-low-memory-load' : 'load', loadMs, initializeMs,
@@ -161,7 +161,7 @@ try {
             if (changed) new Uint8Array(proof)[proof.byteLength - 1] ^= 1;
             const start = performance.now();
             const prepared = await api.send('prepare', { bytes: proof, policy: {
-              proofMode: key.startsWith('signature-') ? 'signature-possession' : 'key-knowledge',
+              proofMode: 'signature-possession',
               expectedRequest: request, provider: '', maxLifetimeSeconds: 86400,
               minConfirmations: 1, minimumTotalSats: 0, maxObservationAgeSeconds: 60 } }).result;
             return { prepared, inputBytes, prepareMs: performance.now() - start, senderDetached: proof.byteLength === 0 };
@@ -183,7 +183,7 @@ try {
             if (output.cryptography !== (changed ? 'invalid' : 'valid') || output.authorizes !== false || output.explorer !== 'unavailable')
               throw new Error('Real verification or trust separation failed');
             if (!changed && (record.claimCount !== (key === 'signature-max16' ? 16 : key === 'signature-mixed' ? 2 : 1) ||
-                record.proofMode !== (key.startsWith('signature-') ? 'signature-possession' : 'key-knowledge')))
+                record.proofMode !== ('signature-possession')))
               throw new Error('Actual proof family or maximum claim count does not match required fixture.');
             if (record.prepareMs > budgets.prepareMs || record.verifyMs > budgets.verifyMs[key] ||
                 record.peakObservedLinearMemoryBytes > budgets.linearMemoryBytes)
@@ -194,10 +194,8 @@ try {
           try {
             let api = await initialize();
             const cold = await verify(api, 'cold');
-            // Preserve all original scalar resource gates and run the same full
-            // lifecycle on the largest signature statement. Other signature
-            // families still require measured real verification in each engine.
-            if (key.startsWith('signature-') && key !== 'signature-max16') {
+            // Exercise the full lifecycle with the largest supported request.
+            if (key !== 'signature-max16') {
               api.terminate();
               return { key, status: 'passed', resourceDepth: 'verification', claimCount: cold.claimCount, records,
                 heartbeat: { intervalMs: 20, ticks, maximumGapMs: maximumGap },

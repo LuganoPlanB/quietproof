@@ -34,10 +34,19 @@ function validate(raw) {
     if (!text(row.id, 64) || !hex.test(row.hash) || !hex.test(row.nonce) || !network(row.network) ||
         !Number.isSafeInteger(row.time) || row.time < 0) throw new Error('Invalid local history entry.');
   }
+  const requests = [];
   for (const row of raw.requests) {
+    // Older versions saved v1/v2 requests in this same database. Keep any
+    // usable v4 entries when a history contains both formats.
+    if (!(row.bytes instanceof ArrayBuffer) || row.bytes.byteLength > HISTORY_LIMITS.requestBytes)
+      throw new Error('Invalid saved request.');
+    const header = new Uint8Array(row.bytes, 0, Math.min(5, row.bytes.byteLength));
+    if (header.length === 5 && new TextDecoder().decode(header.subarray(0, 4)) === 'QPS1' &&
+        (header[4] === 1 || header[4] === 2)) continue;
     const decoded = publicRequest(row.bytes);
     if (!sameRequest(row, decoded) || row.verifier !== decoded.verifier || row.expiresAt !== decoded.expiresAt)
       throw new Error('Invalid saved request.');
+    requests.push(row);
   }
   for (const row of raw.checks) if (row.cryptography !== 'valid' || row.policy !== 'matched' ||
       !['unavailable', 'reported_unspent', 'reported_spent', 'inconclusive'].includes(row.explorer) ||
@@ -48,7 +57,7 @@ function validate(raw) {
     throw new Error('Local history exceeds its limits.');
   const common = row => ({ id: row.id, hash: row.hash, nonce: row.nonce, network: row.network, time: row.time });
   return { version: 1, enabled: raw.enabled, epoch: raw.epoch,
-    requests: raw.requests.map(row => ({ ...common(row), bytes: row.bytes, verifier: row.verifier,
+    requests: requests.map(row => ({ ...common(row), bytes: row.bytes, verifier: row.verifier,
       expiresAt: row.expiresAt, proofMode: publicRequest(row.bytes).proofMode })),
     checks: raw.checks.map(row => ({ ...common(row), cryptography: row.cryptography, policy: row.policy,
       explorer: row.explorer, proofMode: row.proofMode ?? null, fundsQualifiedAtCheck: row.fundsQualifiedAtCheck === true })) };

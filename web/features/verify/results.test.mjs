@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { setupProofInput, expectedPolicy } from './input.mjs';
 import { failureResult, observationReasons, claimDetails, fundsEvidenceLabel, publicResultReport } from './results.mjs';
-const options = { mode: 'explicit', network: 'mainnet', verifier: 'Independent', purpose: 'proof-of-control', message: '', confirmed: true };
+const options = { mode: 'request', network: 'mainnet', verifier: 'Independent', purpose: 'proof-of-control', message: '', confirmed: true };
 const proof = { name: 'proof.qpf', size: 1, arrayBuffer: async () => new ArrayBuffer(1) };
-const args = { proof, options, selectedNetwork: 'mainnet' };
+const request = { name: "expected.qpr", size: 2, arrayBuffer: async () => new Uint8Array([1, 2]).buffer };
+const args = { proof, options, request, selectedNetwork: 'mainnet' };
 const asset = async () => new Response(new Uint8Array([1]));
 test('valid cryptography and a provider label alone cannot establish qualified funds', () => {
   const result={cryptography:'valid',policy:'matched',explorer:'reported_unspent'};
@@ -29,7 +30,7 @@ test('signature claim explains delegation and avoids private-key or signing-time
   assert.match(signature.meaning,/does not prove knowledge of the private key/);
   assert.match(signature.meaning,/delegated/); assert.match(signature.meaning,/does not establish signing time/);
   assert.match(signature.disclosure,/signature and public key/); assert.match(signature.disclosure,/Keep .qpa/);
-  assert.equal(claimDetails({}).label,'Private-key knowledge');
+  assert.equal(claimDetails({}).label,'Unsupported proof format');
 });
 
 test('verification requires independent policy/network and bounded observation limits before proof reads', async () => {
@@ -106,5 +107,5 @@ test('offline, outages, reorgs, spent outputs and insufficient confirmations hav
   assert.match(observationReasons(observation)[0], /best chain/);
   assert.match(observationReasons({ ...observation, explorer: 'reported_spent' }).at(-1), /spent/);
   assert.match(observationReasons({ ...observation, provenance: { attempts: [{ reasons: [] }] } })[0], /confirmation, amount or freshness/);
-  assert.equal(expectedPolicy(options).minConfirmations, '1');
+  assert.equal(expectedPolicy(options, new ArrayBuffer(2)).minConfirmations, '1');
 });

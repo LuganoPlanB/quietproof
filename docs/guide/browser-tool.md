@@ -22,10 +22,10 @@ business decision or establishes exclusive control, ownership or solvency.
 | Networks | Mainnet and signet; choose explicitly. A `tb1` address does not identify signet by itself. |
 | Scripts | Native P2WPKH and compressed-key P2PKH, including mixed claims sharing one fingerprint. A P2PKH address alone cannot establish key encoding. |
 | Claim count | One or two addresses sharing a key hash; select 1–16 exact outputs with one key fingerprint. No automatic output selection. |
-| File sizes | PoKC (key control) and PoSC (signature custody) both exchange a small public `.qpr` request and a large `.qpf` proof envelope. Recorded one-claim browser fixtures: PoKC **199 B / 46,879,508 B**; PoSC **192 B / 49,727,698 B** (request / proof file). Request text differs; these are fixture sizes, not fixed format overheads. See the [comparison and max16 sizes](/performance#browser-comparison-pokc-and-posc). |
+| File sizes | A one-claim PoSC proof measured 47.42 MiB. Keep the original request for verification. |
 | Unsupported | P2SH, P2WSH, P2TR, uncompressed-key P2PKH and other scripts; historical snapshot and bridge verification. Metadata inspection is not acceptance. |
 | Browsers | Current v4 routing was qualified in isolated desktop Chromium. Earlier WebKit qualification does not establish current v4 coverage; Firefox remains unqualified. |
-| Resources | PoKC proof files are roughly 44.71 MiB; PoSC proof files roughly 47.42 MiB. Both can take minutes. Measured PoKC linear allocation is about 0.95 GB and PoSC max16 peaks at 1,301,413,888 B; the module maximum is 2 GiB, **plus** browser, file and JavaScript memory. These are not process RSS or total-RAM requirements. |
+| Resources | Allow up to 2 GiB for WebAssembly plus memory for the browser and files. Proving can take minutes. |
 
 Use a desktop with ample available memory and run one proof at a time. A
 390-pixel layout does not qualify a phone or a low-RAM device. Physical mobile/

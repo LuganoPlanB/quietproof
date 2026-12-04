@@ -8,7 +8,7 @@
 #include <unistd.h>
 #include "quietproof/nonce_store.h"
 #include "poksig/verifier.h"
-#include "quietproof/envelope.h"
+#include "quietproof/signature_envelope.h"
 #include "quietproof/signature_verifier.h"
 namespace {
 using namespace proofs;
@@ -134,7 +134,7 @@ int main(int argc, char** argv) {
     std::vector<uint8_t> request;
     PoKSigProofV1 proof;
     if (!Read(argv[1], kQuietProofMaxStatementBytes, &request) ||
-        !Read(argv[2], kQuietProofMaxEnvelopeBytes, &proof.bytes)) return 1;
+        !Read(argv[2], kQuietProofSignatureMaxEnvelopeBytes, &proof.bytes)) return 1;
     QuietProofSignatureStatementV4 statement;
     if (!DecodeQuietProofSignatureStatement(request, &statement)) return 1;
     QuietProofSignatureVerifierConfig config;

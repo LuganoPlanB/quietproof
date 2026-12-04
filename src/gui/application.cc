@@ -228,7 +228,6 @@ int Run(const Options& options) {
   state.node_settings=LoadNodeSettings(node_path,&state.node_settings_status);
   if (options.theme_override) state.preferences.dark=options.dark;
   if (options.font_override) state.preferences.font_index=options.font_scale==2.0f ? 3 : options.font_scale==1.5f ? 2 : options.font_scale==1.25f ? 1 : 0;
-  state.signature_mode = options.signature_mode;
   if (options.settings) {state.view=View::Settings;state.focus=5;}
   if (!options.request.empty()) state.OpenRequest(options.request);
   if (!options.receipt.empty()) SDL_strlcpy(state.receipt_path.data(),options.receipt.string().c_str(),state.receipt_path.size());
@@ -410,7 +409,7 @@ int Run(const Options& options) {
     state.node_busy = node_worker.Running() && !state.wallet_busy && !state.save_busy;
     if (auto result = node_worker.Poll()) state.node_probe.Accept(std::move(*result));
     if (auto progress = node_worker.PollProgress()) {
-      if ((state.wallet_job || state.validation_job || state.signature_job) && progress->revision == state.node_probe.revision) {
+      if ((state.validation_job || state.signature_job) && progress->revision == state.node_probe.revision) {
         state.proof_progress = *progress;
         if (progress->stage == ProofStage::Prove || progress->stage == ProofStage::Verify)
           state.wallet_status = state.signature_job ? "Signature custody proof work continues locally. No wallet or key export is used." : "Wallet secrets have been cleared from input. Work continues on the proof worker.";
@@ -423,33 +422,18 @@ int Run(const Options& options) {
         state.wallet_status = "Canceled. Current work and wallet cleanup have finished; no proof was kept.";
       state.wallet_busy = false;
       state.wallet_cancel_pending = false;
-      const bool cleanup_warning = result->cleanup == WalletCleanup::Failed ||
-          (result->unlock_attempted && !result->unlock_confirmed && result->cleanup == WalletCleanup::Relocked);
-      const bool current = (state.wallet_job || state.validation_job || state.signature_job) && result->revision == state.node_probe.revision;
-      if (closing_wallet) {
-        if (cleanup_warning) {
-          closing_wallet = false; state.view = View::Request; state.scroll = {};
-        } else running = false;
-      }
-      if (current || cleanup_warning) {
-        const auto wallet = result->wallet.value_or("");
-        state.wallet_status = state.signature_job ? "Signature custody: "+result->Message() : "Wallet "+(wallet.empty() ? std::string("(default unnamed)") : RequestDisplayText(wallet))+": "+result->Message();
-        if (cleanup_warning) state.wallet_warning = state.wallet_status;
-        if (current && (result->status == WalletSessionStatus::PasswordRequired ||
-            result->error.code == proofs::BitcoinRpcErrorCode::kWrongPassphrase)) {
-          state.wallet_input->Clear(); state.wallet_focus = 0; state.wallet_scroll = {};
-          state.wallet_prompt = true; state.private_input_guard = true;
-        } else {
-          if (current && result->status == WalletSessionStatus::Proved && result->verified) {
-            state.completed_proof = std::move(result->verified);
-            state.view = View::Result; state.scroll = {}; state.focus = 11;
-            const auto path = state.request.loaded->path.parent_path()/(state.request.loaded->path.stem().string()+".qpf");
-            SDL_strlcpy(state.save_path.data(),path.string().c_str(),state.save_path.size());
-          }
-          state.validation_job.reset();
-          state.wallet_job.reset();
-          state.signature_job.reset();
+      const bool current = (state.validation_job || state.signature_job) && result->revision == state.node_probe.revision;
+      if (closing_wallet) running = false;
+      if (current) {
+        state.wallet_status = result->Message();
+        if (result->status == WalletSessionStatus::Proved && result->verified) {
+          state.completed_proof = std::move(result->verified);
+          state.view = View::Result; state.scroll = {}; state.focus = 11;
+          const auto path = state.request.loaded->path.parent_path()/(state.request.loaded->path.stem().string()+".qpf");
+          SDL_strlcpy(state.save_path.data(),path.string().c_str(),state.save_path.size());
         }
+        state.validation_job.reset();
+        state.signature_job.reset();
       }
     }
     if (auto result = node_worker.PollSave()) {
@@ -475,7 +459,7 @@ int Run(const Options& options) {
     }
     if (state.prove_signature) {
       state.prove_signature = false;
-      if (!node_worker.Running() && state.signature_mode && state.request.loaded && state.request.loaded->signature && !state.completed_proof) {
+      if (!node_worker.Running() && state.request.loaded && state.request.loaded->signature && !state.completed_proof) {
         state.signature_job = SignatureJob{state.node_probe.revision,state.request.loaded,std::filesystem::path(state.receipt_path.data())};
         state.wallet_input->Clear(); state.proof_progress.reset(); state.wallet_cancel_pending = false;
         state.proof_started = std::chrono::steady_clock::now();
@@ -483,36 +467,6 @@ int Run(const Options& options) {
         state.wallet_status = "Validating the private receipt for the exact reviewed request. No wallet access is used.";
         if (!state.wallet_busy) { state.signature_job.reset(); state.wallet_status = "Proof worker unavailable. Start a new attempt explicitly."; }
       }
-    }
-    if (state.prove_wallet) {
-      state.prove_wallet = false;
-      std::string error;
-      if (!node_worker.Running() && !state.signature_mode && !state.completed_proof && state.request.loaded && !state.request.loaded->signature && state.node_probe.result && state.node_probe.result->selected_wallet) {
-        if (auto config = ConfigureNode(state.node_settings,state.request.loaded->Network(),&error)) {
-          state.wallet_job = WalletSessionJob{state.node_probe.revision,std::move(*config),state.request.loaded,
-              state.node_probe.result->selected_wallet,true};
-          state.wallet_input->Clear();
-          state.completed_proof.reset(); state.proof_progress.reset(); state.wallet_cancel_pending = false;
-          state.proof_started = std::chrono::steady_clock::now();
-          state.wallet_busy = node_worker.StartProof(ProofJob{*state.wallet_job},std::make_unique<PrivateInput>());
-          state.private_input_guard = true;
-          state.wallet_status = "Rechecking the reviewed request and selected RPC wallet.";
-          if (!state.wallet_busy) { state.wallet_job.reset(); state.wallet_status = "Wallet worker unavailable. Start a new attempt explicitly."; }
-        } else state.wallet_status = error;
-      }
-    }
-    if (state.submit_wallet) {
-      state.submit_wallet = false;
-      auto password = std::move(state.wallet_input);
-      state.wallet_input = std::make_unique<PrivateInput>();
-      if (state.wallet_job && state.wallet_job->revision == state.node_probe.revision) {
-        state.proof_progress.reset(); state.wallet_cancel_pending = false;
-        state.proof_started = std::chrono::steady_clock::now();
-        state.wallet_busy = node_worker.StartProof(ProofJob{*state.wallet_job},std::move(password));
-      }
-      state.private_input_guard = true;
-      state.wallet_status = "Accessing the selected wallet, then generating this request's proof.";
-      if (!state.wallet_busy) { state.wallet_job.reset(); state.wallet_status = "Wallet worker unavailable. Password cleared; start a new attempt explicitly."; }
     }
     if (state.private_input_guard) {
       DrainPrivateTextEvents();
@@ -615,7 +569,7 @@ int Run(const Options& options) {
     if (state.request.loaded && state.request.loaded->signature) {
       const auto review=InspectRequest(*state.request.loaded);
       std::cout << "GUI signing: profile=" << review.signing_profile << " profileVersion=" << unsigned(review.profile_version)
-                << " kind=" << review.signing_kind << " selectedMode=" << (state.signature_mode ? "signature-possession" : "key-knowledge") << '\n';
+                << " kind=" << review.signing_kind << " selectedMode=" << "signature-possession" << '\n';
     }
     std::cout << "GUI state: view=" << ViewName(state.view) << " theme=" << (state.preferences.dark ? "dark" : "light")
               << " fontIndex=" << state.preferences.font_index << " focus=" << state.focus << " scrollY=" << state.scroll.y
