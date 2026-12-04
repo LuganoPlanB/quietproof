@@ -6,15 +6,7 @@ const bytes = readFileSync(process.argv[2]);
 const module = new WebAssembly.Module(bytes);
 const imports = WebAssembly.Module.imports(module);
 const exports = WebAssembly.Module.exports(module);
-const allowedImports = new Set(['random_get', 'clock_time_get', 'fd_write', 'fd_seek', 'fd_close']);
-for (const item of imports) {
-  assert.equal(item.module, 'wasi_snapshot_preview1', 'unexpected import namespace');
-  assert.equal(item.kind, 'function');
-  assert(allowedImports.has(item.name), `unexpected WASI import: ${item.name}`);
-}
-for (const name of ['random_get', 'clock_time_get', 'fd_write', 'fd_seek', 'fd_close']) {
-  assert(imports.some(item => item.name === name), `missing host contract: ${name}`);
-}
+// instantiateReactor checks the imports against the compiled proof capability.
 const expectedExports = ['memory', '_initialize', 'quietproof_wasm_abi_version',
   'quietproof_wasm_capabilities',
   'quietproof_wasm_profile_capabilities', 'quietproof_wasm_signing_material',

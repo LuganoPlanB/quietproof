@@ -4,7 +4,8 @@ import { WASM_ABI_VERSION, encodeRequestOptions, decodeInspection, MAX_ENVELOPE_
 const EFAULT = 21;
 const EINVAL = 28;
 const EIO = 29;
-const IMPORTS = ['clock_time_get', 'fd_close', 'fd_seek', 'fd_write', 'random_get'];
+const BASE_IMPORTS = ['clock_time_get', 'random_get'];
+const PROVER_IMPORTS = ['clock_time_get', 'fd_close', 'fd_seek', 'fd_write', 'random_get'];
 const EXPORTS = ['_initialize', 'memory', 'quietproof_wasm_abi_version',
   'quietproof_wasm_capabilities',
   'quietproof_wasm_profile_capabilities', 'quietproof_wasm_signing_material',
@@ -119,7 +120,9 @@ export async function instantiateReactor(bytes) {
   catch { throw new CapabilityError('The WASM artifact is invalid or unsupported.'); }
   const imports = WebAssembly.Module.imports(module);
   const names = imports.map(item => item.name).sort();
-  if (JSON.stringify(names) !== JSON.stringify(IMPORTS) || imports.some(item =>
+  const matches = expected => expected.length === names.length && expected.every((name, i) => name === names[i]);
+  const hasProverImports = matches(PROVER_IMPORTS);
+  if ((!hasProverImports && !matches(BASE_IMPORTS)) || imports.some(item =>
     item.module !== 'wasi_snapshot_preview1' || item.kind !== 'function'))
     throw new CapabilityError('The WASM artifact requires unsupported imports.');
   const exported = WebAssembly.Module.exports(module).map(item => item.name).sort();
@@ -136,6 +139,8 @@ export async function instantiateReactor(bytes) {
   const capabilities = instance.exports.quietproof_wasm_capabilities();
   if (capabilities !== 0 && capabilities !== 2)
     throw new CapabilityError('The WASM proof capabilities are unsupported.');
+  if (hasProverImports !== (capabilities === 2))
+    throw new CapabilityError('The WASM imports do not match its proof capabilities.');
   let poisoned = false;
   function invoke(name, ...args) {
     if (poisoned) throw new Error('WASM instance is unusable; recreate the worker.');

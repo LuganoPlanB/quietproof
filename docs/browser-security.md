@@ -37,8 +37,7 @@ fixed user-facing explanations. File sizes are checked before reading, protocol
 values are checked again in WASM, and evidence is bounded to 16 exact claims.
 Unexpected/malformed responses cannot establish proof or chain validity.
 
-The WASM adapter permits exactly five `wasi_snapshot_preview1` function imports:
-`clock_time_get`, `fd_close`, `fd_seek`, `fd_write`, `random_get`. No filesystem,
+Both WASM builds import `clock_time_get` and `random_get` from `wasi_snapshot_preview1`. The PoSC prover also imports `fd_close`, `fd_seek` and `fd_write` for diagnostics. The loader checks the exact set for each build. No filesystem,
 preopen, socket, environment or process capability exists. Descriptor 2 is a
 bounded 64 KiB diagnostic sink; close/seek never grant access. Memory ranges and
 iovec counts are checked; entropy failures clear the requested region and fail
