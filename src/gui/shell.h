@@ -34,7 +34,6 @@ struct ShellState {
   bool node_busy = false;
   bool test_node = false;
   bool prove_wallet = false;
-  bool signature_mode = true;
   bool prove_signature = false;
   std::array<char,4096> receipt_path{};
   std::optional<SignatureJob> signature_job;
@@ -73,7 +72,6 @@ struct ShellState {
   int wallet_focus = 0;
   nk_scroll wallet_scroll{};
   std::unique_ptr<PrivateInput> wallet_input = std::make_unique<PrivateInput>();
-  std::optional<WalletSessionJob> wallet_job;
   std::string wallet_status;
   std::string wallet_warning;
   // Validation/proving is emitted only after password consumption and relock.
@@ -84,7 +82,7 @@ struct ShellState {
   void CancelWalletInput() {
     private_input_guard = private_input_guard || wallet_prompt || wallet_busy || wallet_input->Size() != 0;
     wallet_input->Clear(); wallet_prompt = false; submit_wallet = false;
-    cancel_wallet = true; wallet_job.reset();
+    cancel_wallet = true;
     completed_proof.reset();
     validation_job.reset(); signature_job.reset(); InvalidateSaveDestination(); save_dialog = false; save_path.fill(0);
     wallet_cancel_pending = wallet_busy;

@@ -46,7 +46,7 @@ class QualificationTests(unittest.TestCase):
                 def __init__(self, command, **kwargs):
                     commands.append(command)
                     self.returncode = 9 if fail_full and 'web/exhaustive.browser.test.mjs' in command else 0
-                    if fail_refresh and Path(command[0]).name == 'quietproof-browser-verifier-test':
+                    if fail_refresh and 'tests/wasm/signature_fixtures.py' in command:
                         self.returncode = 9
                     if 'scripts/build_static.py' in command:
                         output.mkdir(parents=True, exist_ok=True)
@@ -109,15 +109,11 @@ class QualificationTests(unittest.TestCase):
                     with self.assertRaisesRegex(RuntimeError, 'requires enabled Core32|required test failed or skipped'):
                         qualification.main()
                 elif fail_refresh:
-                    with self.assertRaisesRegex(RuntimeError, 'worker-fixtures-refresh failed'):
+                    with self.assertRaisesRegex(RuntimeError, 'signature-fixtures-families failed'):
                         qualification.main()
                 else:
                     qualification.main()
             report = json.loads((root / 'evidence/qualification.json').read_text())
-            if report['status'] == 'passed' and mode != 'smoke':
-                retained = root / 'evidence/native-suite-wasm-real'
-                self.assertEqual((retained / 'one-key.qpf').read_bytes(), b'original suite fixture')
-                self.assertEqual((retained / 'provenance.json').read_text(), '{"source":"native suite"}')
             if not output.exists():
                 return commands, report, {}
             provenance = json.loads((output / 'build-provenance.json').read_text())
@@ -202,24 +198,19 @@ class QualificationTests(unittest.TestCase):
     def test_full_refreshes_worker_fixture_after_suites_and_ui_before_consumers(self):
         commands, report, _ = self.exercise('full', signature=True)
         names = [check['name'] for check in report['checks']]
-        refresh = names.index('worker-fixtures-refresh')
-        for predecessor in ['native-on', 'native-off', 'fixtures',
-                            'signature-fixtures-families', 'signature-fixtures-largest']:
-            self.assertLess(names.index(predecessor), refresh)
-        self.assertEqual(names[refresh + 1:refresh + 3], ['wasm-browser', 'provider-browser'])
-        command = report['checks'][refresh]['command']
-        self.assertEqual(Path(command[0]).name, 'quietproof-browser-verifier-test')
-        self.assertEqual(Path(command[1]).parts[-2:], ('tests', 'wasm-real'))
+        self.assertLess(names.index('native-off'), names.index('signature-fixtures-families'))
+        self.assertLess(names.index('signature-fixtures-largest'), names.index('wasm-browser'))
+        self.assertLess(names.index('wasm-browser'), names.index('provider-browser'))
 
     def test_full_required_skip_fails(self):
         _, report, _ = self.exercise('full', required_skip=True)
         self.assertEqual(report['status'], 'failed')
 
     def test_refresh_failure_stops_browser_consumers(self):
-        _, report, _ = self.exercise('full', fail_refresh=True)
+        _, report, _ = self.exercise('full', signature=True, fail_refresh=True)
         self.assertEqual(report['status'], 'failed')
         names = [check['name'] for check in report['checks']]
-        self.assertEqual(names[-1], 'worker-fixtures-refresh')
+        self.assertEqual(names[-1], 'signature-fixtures-families')
         self.assertNotIn('wasm-browser', names)
         self.assertNotIn('provider-browser', names)
 
@@ -241,37 +232,6 @@ class QualificationTests(unittest.TestCase):
                 qualification.main()
             self.assertEqual(result.exception.code, 2)
             self.assertFalse(evidence.exists())
-
-
-class ExhaustiveFixtureTests(unittest.TestCase):
-    def test_harness_import_uses_explicit_wasm_without_ignored_development_copy(self):
-        # Import/fixture initialization only: no browser or proving cases selected.
-        with tempfile.TemporaryDirectory() as temporary:
-            root = Path(temporary)
-            (root / 'web/adversarial').mkdir(parents=True)
-            (root / 'docs/.vitepress/dist').mkdir(parents=True)
-            for name in ['node_modules', 'tests']:
-                (root / name).symlink_to(ROOT / name, target_is_directory=True)
-            for name in ['features', 'wasm']:
-                (root / 'web' / name).symlink_to(ROOT / 'web' / name, target_is_directory=True)
-            (root / 'web/adversarial/fixtures.mjs').symlink_to(ROOT / 'web/adversarial/fixtures.mjs')
-            (root / 'web/proof-modes.mjs').symlink_to(ROOT / 'web/proof-modes.mjs')
-            for name in ['request.html', 'verify.html']:
-                (root / 'docs/.vitepress/dist' / name).write_text('controlled page')
-            (root / 'package-lock.json').write_text('{}')
-            cli, wasm = root / 'native-cli', root / 'explicit.wasm'
-            cli.write_bytes(b'controlled native identity')
-            wasm.write_bytes(b'controlled reactor identity')
-            self.assertFalse((root / 'docs/public/wasm/quietproof.wasm').exists())
-            environment = dict(os.environ, QUIETPROOF_WASM=str(wasm),
-                               QUIETPROOF_NATIVE_CLI=str(cli), QUIETPROOF_ROUNDTRIP_ARTIFACTS=str(root / 'evidence'))
-            for name in ['roundtrips.browser.test.mjs', 'same-key-mixed.browser.test.mjs']:
-                with self.subTest(harness=name):
-                    target = root / 'web/adversarial' / name
-                    target.write_bytes((ROOT / 'web/adversarial' / name).read_bytes())
-                    result = subprocess.run(['node', '--test', '--test-name-pattern=^fixture-import-only$', str(target)],
-                                            env=environment, capture_output=True, text=True, timeout=30)
-                    self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

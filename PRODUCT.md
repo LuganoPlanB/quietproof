@@ -19,7 +19,7 @@ Newcomers may understand Bitcoin addresses and balances without understanding pu
 
 ## Product Purpose
 
-Explain and document QuietProof: a challenge-bound, off-chain proof of signature custody (PoSC) for one compressed-key hash across native P2WPKH/P2PKH outputs. The default prover knows a valid wallet signature for the exact request; a wallet owner can delegate it without exporting the spend key. The public proof reveals neither the signature nor the private or compressed public key. PoKC private-key knowledge remains an explicit legacy choice.
+Explain and document QuietProof: a challenge-bound, off-chain proof of signature custody (PoSC) for one compressed-key hash across native P2WPKH/P2PKH outputs. The default prover knows a valid wallet signature for the exact request; a wallet owner can delegate it without exporting the spend key. The public proof reveals neither the signature nor the private or compressed public key.
 
 The site should explain custody, disclosed proof-of-funds, collateral and protocol admission, with technical documentation. Describe key privacy accurately: proofs expose coins, amounts, and wallet links; recipients can trace them and associate known identities.
 

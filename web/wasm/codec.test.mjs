@@ -18,17 +18,17 @@ test('public statement decoder rejects invalid enum, flags, claim count and kind
 });
 test('signature policy requires explicit mode and independently retained binary request', () => {
   const request = new Uint8Array([1, 2, 3]).buffer;
-  assert.equal(new TextDecoder().decode(new Uint8Array(encodePolicy({ ...base, expectedRequest: request })).slice(0,4)), 'QWP1');
+  assert.equal(new TextDecoder().decode(new Uint8Array(encodePolicy({ ...base, expectedRequest: request })).slice(0,4)), 'QWP2');
   const signature = new Uint8Array(encodePolicy({ ...base, proofMode: 'signature-possession', expectedRequest: request }));
   assert.equal(new TextDecoder().decode(signature.slice(0,4)), 'QWP2');
   assert.deepEqual([...signature.slice(4,6)], [1,0]);
   assert.throws(() => encodePolicy({ ...base, proofMode: 'signature-possession' }), /retained/);
   assert.throws(() => encodePolicy({ ...base, proofMode: 'unknown', expectedRequest: request }), /mode/);
 });
-test('signature options require an explicit v4 profile tuple while PoKC stays QWC1', () => {
+test('signature options require a v4 profile tuple and reject retired modes', () => {
   const options = { network: 'mainnet', verifier: 'auditor.example', purpose: 'proof-of-funds', message: '', lifetimeSeconds: 300,
     claims: [{ txid: '01'.repeat(32), vout: 0, amountSats: '1', scriptKind: 'p2wpkh', program: '02'.repeat(20) }] };
-  assert.equal(new TextDecoder().decode(new Uint8Array(encodeRequestOptions(options)).slice(0,4)), 'QWC1');
+  assert.throws(() => encodeRequestOptions({ ...options, proofMode: 'key-knowledge' }), /Unsupported/);
   const bytes = new Uint8Array(encodeRequestOptions({ ...options, proofMode: 'signature-possession', signingKind: 'p2wpkh', signatureProfile: 1, signatureProfileVersion: 1 }));
   assert.equal(new TextDecoder().decode(bytes.slice(0,4)), 'QWC3');
   assert.deepEqual([...bytes.slice(4,9)], [1,0,1,1,0]);

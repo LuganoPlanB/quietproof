@@ -134,7 +134,7 @@ export async function instantiateReactor(bytes) {
     throw new CapabilityError('The WASM ABI version is unsupported.');
   instance.exports._initialize();
   const capabilities = instance.exports.quietproof_wasm_capabilities();
-  if (capabilities !== 1 && capabilities !== 3)
+  if (capabilities !== 0 && capabilities !== 2)
     throw new CapabilityError('The WASM proof capabilities are unsupported.');
   let poisoned = false;
   function invoke(name, ...args) {
@@ -178,7 +178,7 @@ export async function instantiateReactor(bytes) {
   const signatureProfiles = decodeProfileCapabilities(output(invoke('quietproof_wasm_profile_capabilities')));
   return {
     exports: instance.exports,
-    capabilities: Object.freeze({ keyKnowledge: true,
+    capabilities: Object.freeze({
       signaturePossession: Boolean(capabilities & 2), signatureProfiles }),
     reset() { invoke('quietproof_wasm_reset'); },
     prepare(proof, policy) {

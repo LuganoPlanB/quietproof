@@ -17,7 +17,6 @@ RequestWindow RequestWindowAt(const LoadedRequest& request, int64_t now) {
 RequestReview InspectRequest(const LoadedRequest& request) {
   if (!request.signature) return InspectRequest(request.statement);
   const auto& signature = *request.signature;
-  // Shared inherited display fields only; never invoke PoKC for this relation.
   auto review = InspectRequest(static_cast<const proofs::QuietProofStatementV1&>(signature));
   review.statement_version = proofs::kQuietProofSignatureStatementVersion;
   review.format = "quietproof-posc-request-v4";

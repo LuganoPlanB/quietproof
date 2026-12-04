@@ -37,7 +37,6 @@
 #include <vector>
 
 #include "proof_progress.h"
-#include "quietproof/bitcoin_core.h"
 #ifdef QUIETPROOF_HAS_RPC
 #include "quietproof/bitcoin_rpc.h"
 #endif
@@ -48,9 +47,7 @@
 #include "quietproof/signature_address.h"
 #include "quietproof/signature_verifier.h"
 #include "poksig/prover.h"
-#include "quietproof/envelope.h"
 #include "quietproof/nonce_store.h"
-#include "pokc/prover.h"
 #include "quietproof/verifier.h"
 #include "cli/json.hpp"
 
@@ -84,8 +81,6 @@ void PrintUsage(std::ostream& output) {
       << "  quietproof verify PROOF [--verifier ID] "
          "[--purpose PURPOSE] --nonce-store FILE [--min-confirmations N] "
          "[--minimum-total-sats N] [--max-lifetime SECONDS] [--network NETWORK]\n"
-      << "    Native RPC is default; --bitcoin-cli /ABSOLUTE/PATH explicitly "
-         "selects the deprecated legacy verifier.\n"
       << "  quietproof inspect FILE\n"
       << "Proof mode defaults to signature-possession (PoSC). Standard builds include it.\n"
       << "  quietproof challenge create [--signing-kind p2pkh|p2wpkh] [--signing-profile bitcoin-message-ecdsa-v1|bip322-ecdsa-v1] [CHALLENGE OPTIONS]\n"
@@ -97,7 +92,6 @@ void PrintUsage(std::ostream& output) {
       << "  quietproof import-signature --request REQUEST --signature-input PRIVATE --signature-format bitcoin-message|bip322-simple|bip322-full|sparrow-json --receipt-output PRIVATE.qpa [--network NETWORK] [--address ADDRESS]\n"
       << "  quietproof prove --request REQUEST --output PUBLIC.qpf (--receipt-input PRIVATE.qpa | --rpc-wallet NAME [RPC OPTIONS])\n"
       << "  quietproof verify PUBLIC.qpf --expected-request ISSUED.qpr --nonce-store FILE [--max-tip-age SECONDS] [VERIFY OPTIONS]\n"
-      << "  Use --proof-mode key-knowledge explicitly for legacy PoKC challenge/prove/verify (v1/v2).\n"
       << "  Signature mode never exports private keys or unlocks wallets. Unlock separately before signing.\n"
       << "  .qpa is a private authorisation capability: its holder learns the signature/public key and can delegate proving for this request.\n"
       << "  .qpf is public. Signature possession does not establish private-key knowledge, exclusive control, reserved funds or signing time.\n"
@@ -234,30 +228,6 @@ bool ReadBounded(const std::string& path, size_t maximum,
   return stream.eof();
 }
 
-enum class PublicProofPrefix { kOther, kPrivateReceipt, kSignatureEnvelope };
-PublicProofPrefix ProbePublicProofPrefix(const std::string& path) {
-  // Only five bytes from a regular file. Missing/unreadable/nonregular input
-  // retains the unavailable old-operation path; a FIFO cannot block this probe.
-  const int descriptor = open(path.c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC);
-  if (descriptor < 0) return PublicProofPrefix::kOther;
-  struct stat status{};
-  std::array<uint8_t, 5> prefix{};
-  ssize_t size = -1;
-  if (fstat(descriptor, &status) == 0 && S_ISREG(status.st_mode)) {
-    do { size = read(descriptor, prefix.data(), prefix.size()); }
-    while (size < 0 && errno == EINTR);
-  }
-  close(descriptor);
-  if (size >= 4 && proofs::QuietProofIsPrivateReceiptInput(prefix.data(), size))
-    return PublicProofPrefix::kPrivateReceipt;
-  if (size == 5 && std::memcmp(prefix.data(), "QPE1", 4) == 0 &&
-      prefix[4] == proofs::kQuietProofSignatureStatementVersion)
-    return PublicProofPrefix::kSignatureEnvelope;
-  return PublicProofPrefix::kOther;
-}
-
-// This preflight avoids expensive work. The atomic writer still enforces
-// no replacement if another process creates the destination afterward.
 bool CheckNewOutputPath(const std::string& path) {
   struct stat status {};
   if (lstat(path.c_str(), &status) == 0) {
@@ -331,26 +301,6 @@ class TerminalEchoGuard {
   termios original_{};
   bool active_ = false;
 };
-
-bool ReadSecret(std::array<uint8_t, 32>* secret) {
-  if (secret == nullptr) return false;
-  const bool terminal = isatty(STDIN_FILENO);
-  if (terminal)
-    std::cerr << "Enter one private key as 64 hexadecimal characters.\n"
-              << "Input is hidden; paste the key and press Enter (not an address).\n";
-  TerminalEchoGuard echo_guard;
-  if (terminal) std::cerr << "Key 1/1: ";
-  std::string line;
-  const bool read = static_cast<bool>(std::getline(std::cin, line));
-  if (terminal) std::cerr << '\n';
-  const bool valid = read && HexArray(line, secret);
-  if (!line.empty()) SecureErase(line.data(), line.size());
-  return valid;
-}
-
-void EraseSecret(std::array<uint8_t, 32>* secret) {
-  if (secret != nullptr) SecureErase(secret->data(), secret->size());
-}
 
 int PrintResult(const proofs::QuietProofVerification& verification) {
   nlohmann::json output = {
@@ -521,13 +471,11 @@ int ChallengeCreate(int argc, char** argv) {
   if (!ParseOptions(argc, argv, 3, allowed, &options)) return Usage();
   std::string mode = "signature-possession", signing_kind, signing_profile;
   if (!One(options, "--proof-mode", &mode, false) ||
-      (mode != "key-knowledge" && mode != "signature-possession") ||
+      mode != "signature-possession" ||
       !One(options, "--signing-kind", &signing_kind, false) ||
       !One(options, "--signing-profile", &signing_profile, false)) return Usage();
-  const bool signature_mode = mode == "signature-possession";
-  if ((!signature_mode && (options.count("--signing-kind") || options.count("--signing-profile"))) ||
-      (options.count("--signing-kind") && signing_kind != "p2pkh" && signing_kind != "p2wpkh")) return Usage();
-  if (signature_mode && !proofs::kQuietProofSignatureModeEnabled) return SignatureUnavailable();
+  if (options.count("--signing-kind") && signing_kind != "p2pkh" && signing_kind != "p2wpkh") return Usage();
+  if (!proofs::kQuietProofSignatureModeEnabled) return SignatureUnavailable();
   std::string network_name, verifier, purpose, message, output_path,
       lifetime_text;
   verifier = kDefaultVerifier;
@@ -579,79 +527,49 @@ int ChallengeCreate(int argc, char** argv) {
       parsed_claims.push_back(claim);
     }
   }
-  if (signature_mode) {
-    const bool mixed = std::any_of(parsed_claims.begin(), parsed_claims.end(),
-        [kind = parsed_claims.front().script_kind](const auto& claim) { return claim.script_kind != kind; });
-    if (mixed && (!options.count("--signing-kind") || !options.count("--signing-profile"))) {
-      std::cerr << "mixed script kinds require --signing-kind and --signing-profile\n";
+  const bool mixed = std::any_of(parsed_claims.begin(), parsed_claims.end(),
+      [kind = parsed_claims.front().script_kind](const auto& claim) { return claim.script_kind != kind; });
+  if (mixed && (!options.count("--signing-kind") || !options.count("--signing-profile"))) {
+    std::cerr << "mixed script kinds require --signing-kind and --signing-profile\n";
+    return kUsage;
+  }
+  if (!options.count("--signing-kind")) {
+    const auto kind = parsed_claims.front().script_kind;
+    if (std::any_of(parsed_claims.begin(), parsed_claims.end(), [kind](const auto& claim) {
+          return claim.script_kind != kind;
+        })) {
+      std::cerr << "mixed script kinds require --signing-kind p2pkh|p2wpkh\n";
       return kUsage;
     }
-    if (!options.count("--signing-kind")) {
-      const auto kind = parsed_claims.front().script_kind;
-      if (std::any_of(parsed_claims.begin(), parsed_claims.end(), [kind](const auto& claim) {
-            return claim.script_kind != kind;
-          })) {
-        std::cerr << "mixed script kinds require --signing-kind p2pkh|p2wpkh\n";
-        return kUsage;
-      }
-      signing_kind = proofs::QuietProofScriptKindName(kind);
-    }
-    proofs::QuietProofSignatureChallengeOptions selected;
-    selected.request = challenge_options;
-    selected.signing_kind = signing_kind == "p2pkh" ? proofs::QuietProofScriptKind::kP2pkh
-                                                     : proofs::QuietProofScriptKind::kP2wpkh;
-    if (options.count("--signing-profile")) {
-      if (!proofs::QuietProofParseSigningProfile(signing_profile, &selected.signing_profile)) {
-        std::cerr << "unknown signing profile\n"; return kUnsupported;
-      }
-    } else if (!proofs::QuietProofDefaultSigningProfile(selected.signing_kind, &selected.signing_profile)) {
-      std::cerr << "unsupported signing kind\n"; return kUnsupported;
-    }
-    if (!proofs::QuietProofSigningProfileCompatible(selected.signing_profile, 1, selected.signing_kind)) {
-      std::cerr << "unsupported signing profile and signing kind combination\n"; return kUnsupported;
-    }
-    proofs::QuietProofSignatureStatementV4 statement;
-    std::vector<uint8_t> request;
-    if (!proofs::CreateQuietProofSignatureChallenge(parsed_claims, selected, &statement) ||
-        !proofs::EncodeQuietProofSignatureStatement(statement, &request)) {
-      std::cerr << "invalid signature challenge options or claims\n";
-      return kData;
-    }
-    ShowSignatureRequest(statement);
-    if (!WriteSignatureFile(output_path, request)) return kIoError;
-    auto result = SignatureRequestSummary(statement);
-    result["result"] = "challenge_created";
-    result["request"] = output_path;
-    result["proof_mode"] = "signature-possession";
-    std::cout << result.dump() << '\n';
-    return 0;
+    signing_kind = proofs::QuietProofScriptKindName(kind);
   }
-  proofs::QuietProofStatementV1 statement;
-  proofs::QuietProofChallengeError error;
-  if (!proofs::CreateQuietProofChallenge(parsed_claims, challenge_options,
-                                        &statement, &error)) {
-    if (error == proofs::QuietProofChallengeError::kClock ||
-        error == proofs::QuietProofChallengeError::kRandom) return kIoError;
-    std::cerr << "challenge violates the QuietProof v1 statement contract\n";
-    return kData;
+  proofs::QuietProofSignatureChallengeOptions selected;
+  selected.request = challenge_options;
+  selected.signing_kind = signing_kind == "p2pkh" ? proofs::QuietProofScriptKind::kP2pkh
+                                                   : proofs::QuietProofScriptKind::kP2wpkh;
+  if (options.count("--signing-profile")) {
+    if (!proofs::QuietProofParseSigningProfile(signing_profile, &selected.signing_profile)) {
+      std::cerr << "unknown signing profile\n"; return kUnsupported;
+    }
+  } else if (!proofs::QuietProofDefaultSigningProfile(selected.signing_kind, &selected.signing_profile)) {
+    std::cerr << "unsupported signing kind\n"; return kUnsupported;
   }
+  if (!proofs::QuietProofSigningProfileCompatible(selected.signing_profile, 1, selected.signing_kind)) {
+    std::cerr << "unsupported signing profile and signing kind combination\n"; return kUnsupported;
+  }
+  proofs::QuietProofSignatureStatementV4 statement;
   std::vector<uint8_t> request;
-  if (!proofs::EncodeQuietProofStatement(statement, &request)) {
-    std::cerr << "challenge violates the QuietProof v1 statement contract\n";
+  if (!proofs::CreateQuietProofSignatureChallenge(parsed_claims, selected, &statement) ||
+      !proofs::EncodeQuietProofSignatureStatement(statement, &request)) {
+    std::cerr << "invalid signature challenge options or claims\n";
     return kData;
   }
-  if (!WriteNewFileAtomic(output_path, request)) {
-    std::cerr << "could not create request file (the destination must not exist)\n";
-    return kIoError;
-  }
-  nlohmann::json result = {{"result", "challenge_created"},
-                           {"request", output_path},
-                           {"network", proofs::QuietProofNetworkName(statement.network)},
-                           {"verifier", statement.verifier},
-                           {"purpose", statement.purpose},
-                           {"request_created_at", statement.not_before},
-                           {"expires_at", statement.expires_at},
-                           {"claims", statement.claims.size()}};
+  ShowSignatureRequest(statement);
+  if (!WriteSignatureFile(output_path, request)) return kIoError;
+  auto result = SignatureRequestSummary(statement);
+  result["result"] = "challenge_created";
+  result["request"] = output_path;
+  result["proof_mode"] = "signature-possession";
   std::cout << result.dump() << '\n';
   return 0;
 }
@@ -664,124 +582,8 @@ int Prove(int argc, char** argv) {
     return Usage();
   std::string mode = "signature-possession";
   if (!One(options, "--proof-mode", &mode, false) ||
-      (mode != "key-knowledge" && mode != "signature-possession")) return Usage();
-  if (mode == "signature-possession") return SignatureOperation(options, false);
-  if (options.count("--receipt-input")) return Usage();
-  std::string request_path, output_path;
-  if (!One(options, "--request", &request_path) ||
-      !One(options, "--output", &output_path)) return Usage();
-  if (!CheckNewOutputPath(output_path)) return kIoError;
-  std::vector<uint8_t> request;
-  proofs::QuietProofStatementV1 statement;
-  proofs::QuietProofDecodeError error = proofs::QuietProofDecodeError::kMalformed;
-  if (!ReadBounded(request_path, proofs::kQuietProofMaxStatementBytes, &request) ||
-      !proofs::DecodeQuietProofStatement(request, &statement, &error)) {
-    if (request.size() >= 5 && std::memcmp(request.data(), "QPS1", 4) == 0 &&
-        request[4] == proofs::kQuietProofSignatureStatementVersion) {
-      proofs::QuietProofSignatureStatementV4 signature;
-      if (!proofs::DecodeQuietProofSignatureStatement(request, &signature, &error)) {
-        std::cerr << "invalid or unsupported signature request\n";
-        return error == proofs::QuietProofDecodeError::kUnsupported ? kUnsupported : kData;
-      }
-      std::cerr << "signature_mode_disabled\n";
-      return kUnsupported;
-    }
-    std::cerr << "invalid or unsupported QuietProof request\n";
-    return kData;
-  }
-  const auto now = std::chrono::system_clock::to_time_t(
-      std::chrono::system_clock::now());
-  if (now < 0 || static_cast<uint64_t>(now) < statement.not_before ||
-      static_cast<uint64_t>(now) >= statement.expires_at) {
-    std::cerr << "QuietProof request is not currently valid\n";
-    return kData;
-  }
-  const auto& program = statement.claims.front().program;
-  std::array<uint8_t, 32> secret{};
-  if (options.count("--network")) {
-    std::string network_name;
-    proofs::QuietProofNetwork network;
-    if (!One(options, "--network", &network_name) ||
-        !proofs::QuietProofParseNetwork(network_name, &network)) return Usage();
-    if (network != statement.network) {
-      std::cerr << "Network does not match the request\n";
-      return kData;
-    }
-  }
-  bool wallet_mode = options.count("--rpc-wallet") || options.count("--address");
-  for (const auto& option : kRpcOptions) wallet_mode |= options.count(option) != 0;
-  if (wallet_mode) {
-#ifdef QUIETPROOF_HAS_RPC
-    std::string wallet, address;
-    proofs::BitcoinCoreRpcConfig config(statement.network);
-    if (!One(options, "--rpc-wallet", &wallet, false) ||
-        !One(options, "--address", &address, false) || !ParseRpcOptions(options, &config)) return Usage();
-    proofs::BitcoinCoreRpc rpc(std::move(config));
-    proofs::BitcoinRpcError rpc_error;
-    std::vector<proofs::QuietProofScriptKind> script_kinds;
-    for (const auto& claim : statement.claims) {
-      if (std::find(script_kinds.begin(), script_kinds.end(), claim.script_kind) == script_kinds.end())
-        script_kinds.push_back(claim.script_kind);
-    }
-    if (!rpc.ExportAddressKey(wallet, address, program, script_kinds,
-                              &secret, &rpc_error)) {
-      EraseSecret(&secret);
-      std::cerr << rpc_error.message << '\n';
-      return kData;
-    }
-#else
-    return NativeUnavailable();
-#endif
-  } else if (!ReadSecret(&secret)) {
-    EraseSecret(&secret);
-    std::cerr << "Invalid key input: expected 64 hexadecimal characters per private key, not an address.\n";
-    return kData;
-  }
-  std::cerr << "Key input received. Checking key against the request...\n";
-  proofs::PoKCWitnessV1<proofs::PoKCField, proofs::PoKCEC> witness;
-  const bool valid = witness.compute(proofs::p256k1, secret.data(), secret.size());
-  const bool matches = valid && witness.program() == program;
-  SecureErase(&witness, sizeof(witness));
-  if (!valid) {
-    EraseSecret(&secret);
-    std::cerr << "Invalid private key: scalar must be nonzero and below the secp256k1 order.\n";
-    return kData;
-  }
-  if (!matches) {
-    EraseSecret(&secret);
-    std::cerr << "Private key does not match the request.\n";
-    if (std::any_of(statement.claims.begin(), statement.claims.end(), [](const auto& claim) {
-          return claim.script_kind == proofs::QuietProofScriptKind::kP2pkh;
-        }))
-      std::cerr << "P2PKH requires a compressed public key; an unsupported uncompressed-key "
-                   "P2PKH hash is one possible cause of this mismatch.\n";
-    return kData;
-  }
-  std::cerr << "Key validated. Generating proof; this may take several minutes...\n";
-  proofs::QuietProofEnvelopeV1 envelope;
-  bool proved = false;
-  {
-    quietproof_cli::ProofProgress progress(std::cerr);
-    const auto phase = [&progress](const char* name) { progress.SetPhase(name); };
-    proved = proofs::PoKCProve(secret, statement, &envelope, phase);
-  }
-  EraseSecret(&secret);
-  std::vector<uint8_t> wire;
-  if (!proved || !proofs::EncodeQuietProofEnvelope(envelope, &wire)) {
-    std::cerr << "proof generation failed\n";
-    return 2;
-  }
-  if (!WriteNewFileAtomic(output_path, wire)) {
-    std::cerr << "could not create proof file (the destination must not exist)\n";
-    return kIoError;
-  }
-  std::cout << nlohmann::json({{"result", "proof_created"},
-                               {"proof", output_path},
-                               {"request_created_at", envelope.statement.not_before},
-                               {"proof_created_at", envelope.proof_created_at},
-                               {"proof_bytes", envelope.proof.bytes.size()}}).dump()
-            << '\n';
-  return 0;
+      mode != "signature-possession") return Usage();
+  return SignatureOperation(options, false);
 }
 
 int Verify(int argc, char** argv) {
@@ -789,50 +591,28 @@ int Verify(int argc, char** argv) {
   const std::string proof_path = argv[2];
   Options options;
   auto allowed = kRpcOptions;
-  allowed.insert({"--bitcoin-cli", "--verifier", "--purpose", "--nonce-store",
+  allowed.insert({"--verifier", "--purpose", "--nonce-store",
                   "--min-confirmations", "--minimum-total-sats",
                   "--max-lifetime", "--network", "--proof-mode", "--expected-request", "--max-tip-age"});
   if (!ParseOptions(argc, argv, 3, allowed, &options)) return Usage();
   std::string mode = "signature-possession", expected_path;
   if (!One(options, "--proof-mode", &mode, false) ||
-      (mode != "key-knowledge" && mode != "signature-possession") ||
+      mode != "signature-possession" ||
       !One(options, "--expected-request", &expected_path, false)) return Usage();
-  const bool signature_mode = mode == "signature-possession";
-  if (!signature_mode && (options.count("--expected-request") || options.count("--max-tip-age"))) return Usage();
-  std::string executable, verifier, purpose, nonce_store, confirmations_text,
+  std::string verifier, purpose, nonce_store, confirmations_text,
       minimum_text, lifetime_text, network_name;
   verifier = kDefaultVerifier;
   purpose = kDefaultPurpose;
-  if (!One(options, "--bitcoin-cli", &executable, false) ||
-      !One(options, "--verifier", &verifier, false) ||
+  if (!One(options, "--verifier", &verifier, false) ||
       !One(options, "--purpose", &purpose, false) ||
       !One(options, "--nonce-store", &nonce_store) ||
       !One(options, "--min-confirmations", &confirmations_text, false) ||
       !One(options, "--minimum-total-sats", &minimum_text, false) ||
       !One(options, "--max-lifetime", &lifetime_text, false) ||
       !One(options, "--network", &network_name, false)) return Usage();
-  const bool legacy = options.count("--bitcoin-cli") != 0;
-  if (signature_mode && legacy) return Usage();
-  if (legacy) {
-    if (executable.empty() || executable[0] != '/' ||
-        access(executable.c_str(), X_OK) != 0) return Usage();
-    for (const auto& name : kRpcOptions)
-      if (options.count(name)) return Usage();
-    std::cerr << "--bitcoin-cli selects the deprecated legacy backend; "
-                 "use native Bitcoin Core RPC for new integrations.\n";
-  }
   proofs::QuietProofNetwork asserted_network;
   if (options.count("--network") &&
       !proofs::QuietProofParseNetwork(network_name, &asserted_network)) return Usage();
-  PublicProofPrefix prefix = PublicProofPrefix::kOther;
-#ifndef QUIETPROOF_HAS_RPC
-  // Preserve the original gate position and argument-validation precedence.
-  // New-format detection selects only a local parser, never mode allowance.
-  if (!legacy && !signature_mode) {
-    prefix = ProbePublicProofPrefix(proof_path);
-    if (prefix == PublicProofPrefix::kOther) return NativeUnavailable();
-  }
-#endif
   uint64_t min_confirmations = 1, minimum_total = 0,
            max_lifetime = kMaximumLifetimeSeconds;
   if ((!confirmations_text.empty() &&
@@ -842,138 +622,67 @@ int Verify(int argc, char** argv) {
       minimum_total > proofs::kQuietProofMaxMoneySats || max_lifetime == 0 ||
       max_lifetime > kMaximumLifetimeSeconds) return Usage();
 
-  if (signature_mode) {
-    if (!proofs::kQuietProofSignatureModeEnabled) return SignatureUnavailable();
-    std::vector<uint8_t> expected, bytes;
-    if (options.count("--expected-request") &&
-        !ReadSignatureFile(expected_path, proofs::kQuietProofMaxStatementBytes, false, &expected)) {
-      std::cerr << "invalid_expected_request\n";
-      return PrintResult({proofs::QuietProofVerifyResult::kMalformedStatement, {}});
-    }
-    if (!ReadSignatureFile(proof_path, proofs::kQuietProofSignatureMaxEnvelopeBytes, false, &bytes))
-      return PrintResult({proofs::QuietProofVerifyResult::kMalformedStatement, {}});
-    if ((expected.size() >= 5 && std::memcmp(expected.data(), "QPS1", 4) == 0 && expected[4] == 3) ||
-        (bytes.size() >= 5 && std::memcmp(bytes.data(), "QPE1", 4) == 0 && bytes[4] == 3)) {
-      std::cerr << "superseded PoSC v3 artifact; reissue a v4 request/signature/receipt/proof\n";
-      return PrintResult({proofs::QuietProofVerifyResult::kUnsupported, {}});
-    }
-    proofs::QuietProofSignatureStatementV4 statement;
-    if (options.count("--network") &&
-        proofs::DecodeQuietProofSignatureStatement(expected, &statement) &&
-        statement.network != asserted_network) {
-      std::cerr << "wrong_network\n";
-      return PrintResult({proofs::QuietProofVerifyResult::kInvalidProof, {}});
-    }
-    const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
-    if (now < 0) return kIoError;
-    proofs::QuietProofSignatureVerifierConfig config;
-    config.modes.allow_signature_possession = true; // Selected CLI mode; never inferred from input.
-    config.policy.now = static_cast<uint64_t>(now);
-    config.policy.verifier = verifier;
-    config.policy.purpose = purpose;
-    config.policy.max_lifetime = max_lifetime;
-    proofs::QuietProofNonceFileAcceptanceStore acceptance_store(nonce_store);
-    config.final_acceptance_store = &acceptance_store;
-    config.min_confirmations = min_confirmations;
-    config.minimum_total_sats = minimum_total;
-    std::string tip_age;
-    if (!One(options, "--max-tip-age", &tip_age, false) ||
-        (options.count("--max-tip-age") &&
-         (!ParseU64(tip_age, &config.max_tip_age_seconds) || !config.max_tip_age_seconds))) return Usage();
-    std::unique_ptr<proofs::QuietProofChainProvider> signature_provider;
-#ifdef QUIETPROOF_HAS_RPC
-    if (proofs::DecodeQuietProofSignatureStatement(expected, &statement)) {
-      proofs::BitcoinCoreRpcConfig rpc_config(statement.network);
-      if (!ParseRpcOptions(options, &rpc_config)) return Usage();
-      signature_provider = std::make_unique<proofs::BitcoinCoreRpc>(std::move(rpc_config));
-      config.provider = signature_provider.get();
-    }
-#endif
-    const char* reason = nullptr;
-    proofs::QuietProofSignatureVerificationTimes times;
-    const auto verification = proofs::VerifyQuietProofSignatureDetailed(expected, bytes, config, &times, &reason);
-    if (reason) std::cerr << reason << '\n';
-    std::cout << nlohmann::json({
-        {"result", proofs::QuietProofVerifyResultName(verification.result)},
-        {"exit_code", proofs::QuietProofVerifyExitCode(verification.result)},
-        {"total_sats", verification.total_sats}, {"claims_checked", verification.claims.size()},
-        {"quantity_label", "unspent_quantity"},
-        {"coinbase_maturity", proofs::QuietProofQuantityMaturityLabel(verification.claims)},
-        {"verification_started_at", times.verification_started_at ? nlohmann::json(*times.verification_started_at) : nlohmann::json(nullptr)},
-        {"proof_checked_at", times.proof_checked_at ? nlohmann::json(*times.proof_checked_at) : nlohmann::json(nullptr)},
-        {"chain_observed_at", times.chain_observed_at ? nlohmann::json(*times.chain_observed_at) : nlohmann::json(nullptr)},
-        {"accepted_at", times.accepted_at ? nlohmann::json(*times.accepted_at) : nlohmann::json(nullptr)}}).dump() << '\n';
-    return proofs::QuietProofVerifyExitCode(verification.result);
-  }
-
-  if (prefix == PublicProofPrefix::kOther) prefix = ProbePublicProofPrefix(proof_path);
-  if (prefix == PublicProofPrefix::kPrivateReceipt) {
-    std::cerr << "private_receipt_input\n";
+  if (!proofs::kQuietProofSignatureModeEnabled) return SignatureUnavailable();
+  std::vector<uint8_t> expected, bytes;
+  if (options.count("--expected-request") &&
+      !ReadSignatureFile(expected_path, proofs::kQuietProofMaxStatementBytes, false, &expected)) {
+    std::cerr << "invalid_expected_request\n";
     return PrintResult({proofs::QuietProofVerifyResult::kMalformedStatement, {}});
   }
-
-  std::vector<uint8_t> wire;
-  if (!ReadBounded(proof_path, proofs::kQuietProofMaxEnvelopeBytes, &wire))
+  if (!ReadSignatureFile(proof_path, proofs::kQuietProofSignatureMaxEnvelopeBytes, false, &bytes))
     return PrintResult({proofs::QuietProofVerifyResult::kMalformedStatement, {}});
-  proofs::QuietProofEnvelopeV1 envelope;
-  proofs::QuietProofDecodeError error = proofs::QuietProofDecodeError::kMalformed;
-  const char* reason = nullptr;
-  if (!proofs::DecodeQuietProofEnvelopeWithReason(wire, &envelope, &error, &reason)) {
-    const bool new_format = proofs::QuietProofIsPrivateReceiptInput(wire.data(), wire.size()) ||
-        (wire.size() >= 5 && std::memcmp(wire.data(), "QPE1", 4) == 0 &&
-         wire[4] == proofs::kQuietProofSignatureStatementVersion);
-    if (new_format && reason) std::cerr << reason << '\n';
-    return PrintResult({error == proofs::QuietProofDecodeError::kUnsupported
-                            ? proofs::QuietProofVerifyResult::kUnsupported
-                            : proofs::QuietProofVerifyResult::kMalformedStatement,
-                        {}});
+  if ((expected.size() >= 5 && std::memcmp(expected.data(), "QPS1", 4) == 0 && expected[4] == 3) ||
+      (bytes.size() >= 5 && std::memcmp(bytes.data(), "QPE1", 4) == 0 && bytes[4] == 3)) {
+    std::cerr << "superseded PoSC v3 artifact; reissue a v4 request/signature/receipt/proof\n";
+    return PrintResult({proofs::QuietProofVerifyResult::kUnsupported, {}});
   }
-  if (options.count("--network") && asserted_network != envelope.statement.network) {
-    std::cerr << "{\"error\":\"wrong_network\",\"message\":\"Proof network does not "
-                 "match the local network policy\"}\n";
+  proofs::QuietProofSignatureStatementV4 statement;
+  if (options.count("--network") &&
+      proofs::DecodeQuietProofSignatureStatement(expected, &statement) &&
+      statement.network != asserted_network) {
+    std::cerr << "wrong_network\n";
     return PrintResult({proofs::QuietProofVerifyResult::kInvalidProof, {}});
   }
-  std::unique_ptr<proofs::QuietProofChainProvider> provider;
-  if (legacy) {
-    provider = std::make_unique<proofs::BitcoinCoreCurrentTipProvider>(
-        executable, envelope.statement.network);
-  } else {
-#ifdef QUIETPROOF_HAS_RPC
-    proofs::BitcoinCoreRpcConfig rpc_config(envelope.statement.network);
-    if (!ParseRpcOptions(options, &rpc_config)) return Usage();
-    provider = std::make_unique<proofs::BitcoinCoreRpc>(std::move(rpc_config));
-#endif
-  }
-  std::cerr << "Bitcoin Core verification network: "
-            << proofs::QuietProofNetworkName(envelope.statement.network) << '\n';
-  proofs::QuietProofVerifierConfig config;
-  config.provider = provider.get();
-  config.supports = [](const proofs::QuietProofEnvelopeV1& candidate) {
-    return proofs::PoKCProofSupported(candidate);
-  };
-  config.verify_proof = [](const proofs::QuietProofEnvelopeV1& candidate) {
-    return proofs::PoKCVerifyProof(candidate);
-  };
-  const auto now = std::chrono::system_clock::to_time_t(
-      std::chrono::system_clock::now());
-  if (now < 0) {
-    std::cerr << "system clock is outside the supported range\n";
-    return kIoError;
-  }
+  const auto now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
+  if (now < 0) return kIoError;
+  proofs::QuietProofSignatureVerifierConfig config;
+  config.modes.allow_signature_possession = true; // Selected CLI mode; never inferred from input.
   config.policy.now = static_cast<uint64_t>(now);
-  config.policy.max_lifetime = max_lifetime;
   config.policy.verifier = verifier;
   config.policy.purpose = purpose;
-  config.policy.consume_nonce = [&nonce_store](const std::array<uint8_t, 32>& nonce) {
-    return proofs::QuietProofConsumeNonceFile(nonce_store, nonce);
-  };
+  config.policy.max_lifetime = max_lifetime;
+  proofs::QuietProofNonceFileAcceptanceStore acceptance_store(nonce_store);
+  config.final_acceptance_store = &acceptance_store;
   config.min_confirmations = min_confirmations;
   config.minimum_total_sats = minimum_total;
-  const auto verification = proofs::VerifyQuietProof(wire, config);
-  if (!legacy && verification.result == proofs::QuietProofVerifyResult::kStateInconclusive)
-    std::cerr << "{\"error\":\"chain_state_inconclusive\",\"message\":\"Native Bitcoin "
-                 "Core RPC could not establish the required chain evidence\"}\n";
-  return PrintResult(verification);
+  std::string tip_age;
+  if (!One(options, "--max-tip-age", &tip_age, false) ||
+      (options.count("--max-tip-age") &&
+       (!ParseU64(tip_age, &config.max_tip_age_seconds) || !config.max_tip_age_seconds))) return Usage();
+  std::unique_ptr<proofs::QuietProofChainProvider> signature_provider;
+#ifdef QUIETPROOF_HAS_RPC
+  if (proofs::DecodeQuietProofSignatureStatement(expected, &statement)) {
+    proofs::BitcoinCoreRpcConfig rpc_config(statement.network);
+    if (!ParseRpcOptions(options, &rpc_config)) return Usage();
+    signature_provider = std::make_unique<proofs::BitcoinCoreRpc>(std::move(rpc_config));
+    config.provider = signature_provider.get();
+  }
+#endif
+  const char* reason = nullptr;
+  proofs::QuietProofSignatureVerificationTimes times;
+  const auto verification = proofs::VerifyQuietProofSignatureDetailed(expected, bytes, config, &times, &reason);
+  if (reason) std::cerr << reason << '\n';
+  std::cout << nlohmann::json({
+      {"result", proofs::QuietProofVerifyResultName(verification.result)},
+      {"exit_code", proofs::QuietProofVerifyExitCode(verification.result)},
+      {"total_sats", verification.total_sats}, {"claims_checked", verification.claims.size()},
+      {"quantity_label", "unspent_quantity"},
+      {"coinbase_maturity", proofs::QuietProofQuantityMaturityLabel(verification.claims)},
+      {"verification_started_at", times.verification_started_at ? nlohmann::json(*times.verification_started_at) : nlohmann::json(nullptr)},
+      {"proof_checked_at", times.proof_checked_at ? nlohmann::json(*times.proof_checked_at) : nlohmann::json(nullptr)},
+      {"chain_observed_at", times.chain_observed_at ? nlohmann::json(*times.chain_observed_at) : nlohmann::json(nullptr)},
+      {"accepted_at", times.accepted_at ? nlohmann::json(*times.accepted_at) : nlohmann::json(nullptr)}}).dump() << '\n';
+  return proofs::QuietProofVerifyExitCode(verification.result);
 }
 
 int Inspect(const std::string& path) {
@@ -1013,29 +722,13 @@ int Inspect(const std::string& path) {
     }
     std::cout << output.dump() << '\n'; return 0;
   }
-  proofs::QuietProofEnvelopeV1 envelope;
-  if (proofs::DecodeQuietProofEnvelope(bytes, &envelope)) {
-    std::cout << proofs::QuietProofInspectJson(envelope) << '\n';
-    return 0;
+  if (bytes.size() >= 5 && (std::memcmp(bytes.data(), "QPS1", 4) == 0 ||
+                           std::memcmp(bytes.data(), "QPE1", 4) == 0)) {
+    std::cerr << "Unsupported artifact version. Create a fresh v4 signature-custody request.\n";
+    return kUnsupported;
   }
-  proofs::QuietProofStatementV1 statement;
-  if (!proofs::DecodeQuietProofStatement(bytes, &statement)) return kData;
-  nlohmann::json output = {{"format", "quietproof-request-v1"},
-                           {"statement_version", statement.statement_version},
-                           {"network", proofs::QuietProofNetworkName(statement.network)},
-                           {"verifier", statement.verifier},
-                           {"purpose", statement.purpose},
-                           {"not_before", statement.not_before},
-                           {"request_created_at", statement.not_before},
-                           {"proof_created_at", nullptr},
-                           {"expires_at", statement.expires_at},
-                           {"claims", statement.claims.size()},
-                           {"has_snapshot", statement.has_snapshot}};
-  output["script_kinds"] = nlohmann::json::array();
-  for (const auto& claim : statement.claims)
-    output["script_kinds"].push_back(proofs::QuietProofScriptKindName(claim.script_kind));
-  std::cout << output.dump() << '\n';
-  return 0;
+  std::cerr << "Unrecognized request or proof file.\n";
+  return kData;
 }
 
 }  // namespace
@@ -1046,14 +739,14 @@ int QuietProofMain(int argc, char** argv) {
     return 0;
   }
   if (argc == 2 && std::string(argv[1]) == "--help") {
-    std::cout << "QuietProof — prove you control bitcoin without revealing your public key.\n";
+    std::cout << "QuietProof — prove custody of a request-bound wallet signature.\n";
     PrintUsage(std::cout);
     return 0;
   }
   for (int index = 1; index < argc; ++index) {
     const std::string argument = argv[index];
     if (argument == "--secret" || argument.rfind("--secret=", 0) == 0) {
-      std::cerr << "secret material is accepted only from protected stdin\n";
+      std::cerr << "a spending key is not a prover input\n";
       return kUsage;
     }
   }

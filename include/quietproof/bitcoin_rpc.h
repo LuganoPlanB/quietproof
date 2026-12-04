@@ -78,11 +78,9 @@ struct BitcoinRpcProbe {
   std::optional<std::string> chain;
   std::optional<bool> network_matches;
   std::optional<bool> syncing;
-  std::optional<bool> export_address_key;
   bool wallets_listed = false;
   std::vector<BitcoinRpcWalletProbe> wallets;
 };
-enum class BitcoinRpcWalletState { kUnencrypted, kLocked, kUnlocked };
 struct BitcoinUtxoQuery {
   std::string address;
   uint64_t min_confirmations = 1;
@@ -128,19 +126,6 @@ class BitcoinCoreRpc final : public QuietProofChainProvider {
   bool Probe(const std::optional<BitcoinRpcKeyMatch>&, BitcoinRpcProbe*,
              BitcoinRpcError* = nullptr,
              std::chrono::milliseconds budget = std::chrono::milliseconds(10000));
-  // Native P2WPKH export. Empty address derives it from the request program;
-  // empty wallet selects the sole loaded wallet. Checks node network and
-  // address program before requesting a secret. Leaves output unchanged on
-  // failure. Caller must validate the scalar/key against the request and erase it.
-  bool ExportAddressKey(const std::string& wallet, const std::string& address,
-                        const std::array<uint8_t, 20>& expected_program,
-                        std::array<uint8_t, 32>* secret,
-                        BitcoinRpcError* = nullptr);
-  // Explicit identity, including the unnamed wallet. Never auto-selects.
-  bool ExportSelectedAddressKey(const std::string& wallet,
-                        const BitcoinRpcKeyMatch&, std::array<uint8_t, 32>*,
-                        BitcoinRpcError* = nullptr,
-                        const std::function<bool()>& stop = {});
   // Explicit signature-possession operation. wallet is always selected, including
   // the unnamed wallet. Only a canonical request is accepted: no raw transaction,
   // digest, real input, amount or signing options can be supplied by the caller.
@@ -152,30 +137,11 @@ class BitcoinCoreRpc final : public QuietProofChainProvider {
                         std::vector<uint8_t>* private_receipt,
                         BitcoinRpcError* = nullptr,
                         const std::function<bool()>& stop = {});
-  bool WalletState(const std::string& wallet, BitcoinRpcWalletState*,
-                   BitcoinRpcError* = nullptr);
-  // One bounded lease; no retries. A transport failure may mean it succeeded.
-  // Passphrase bytes are borrowed only for this call, never RPC cookie auth.
-  bool UnlockWallet(const std::string& wallet, std::span<const char> passphrase,
-                    std::chrono::seconds lease, BitcoinRpcError* = nullptr);
-  bool LockWallet(const std::string& wallet, BitcoinRpcError* = nullptr);
-  // Typed export: accepted address kinds must occur in the request. Empty
-  // address prefers P2PKH when present, otherwise P2WPKH. The original overload
-  // retains its P2WPKH-only contract.
-  bool ExportAddressKey(const std::string& wallet, const std::string& address,
-                        const std::array<uint8_t, 20>& expected_program,
-                        const std::vector<QuietProofScriptKind>& script_kinds,
-                        std::array<uint8_t, 32>* secret,
-                        BitcoinRpcError* = nullptr);
   QuietProofProviderKind kind() const override;
   QuietProofChainEvidence Lookup(const QuietProofChainRequest&) override;
   QuietProofNodeState ObserveNodeState() override;
 
  private:
-  bool ExportAddressKeyImpl(const std::string&, const std::string&,
-      const std::array<uint8_t, 20>&, const std::vector<QuietProofScriptKind>&,
-      std::array<uint8_t, 32>*, BitcoinRpcError*, bool select_sole,
-      const std::function<bool()>& stop = {});
   class Impl;
   std::unique_ptr<Impl> impl_;
 };

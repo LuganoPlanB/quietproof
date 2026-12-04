@@ -20,7 +20,7 @@ with tempfile.TemporaryDirectory(prefix='quietproof-request-') as temporary:
         script = artifacts / (name + '.events')
         script.write_text('\n'.join(events))
         image = artifacts / (name + '.bmp')
-        command = [str(executable),'--proof-mode','key-knowledge', '--smoke-test', '--screenshot', str(image),
+        command = [str(executable), '--smoke-test', '--screenshot', str(image),
                    '--test-events', str(script), *map(str, args)]
         result = subprocess.run(command, capture_output=True, text=True, env=environment, timeout=10)
         (artifacts / (name + '.log')).write_text(result.stdout + result.stderr)
@@ -41,12 +41,12 @@ with tempfile.TemporaryDirectory(prefix='quietproof-request-') as temporary:
             ('light', 'dark'), ((400, 640), (480, 720)), ('1', '1.5'), ('open', 'error')):
         width, height = size
         args = ['--theme', theme, '--width', width, '--height', height, '--font-scale', scale,
-                '--request', fixtures / ('valid-v1.qpr' if screen == 'open' else 'malformed.qpr')]
+                '--request', fixtures / ('valid-v4.qpr' if screen == 'open' else 'malformed.qpr')]
         events = ['tab'] * 6 + ['enter'] if screen == 'open' else []
         state = run(f'{screen}-{theme}-{width}x{height}-{scale}', args, events)
         assert state == ((1, 0, 1, 1) if screen == 'open' else (0, 5, 1, 0)), state
 
-    path = str(fixtures / 'valid-v2.qpr')
+    path = str(fixtures / 'valid-v4.qpr')
     text_events = ['text ' + path[i:i+24] for i in range(0, len(path), 24)]
     assert run('path-entry', events=['tab'] * 5 + text_events + ['enter']) == (1, 0, 1, 0)
     unicode_path = str(fixtures / 'Prüfung-東京.qpr')
@@ -55,10 +55,10 @@ with tempfile.TemporaryDirectory(prefix='quietproof-request-') as temporary:
     run('edit-then-display', ['--theme', 'light'],
         ['tab'] * 5 + ['text a', 'click 400 35'] + ['tab'] * 5 + ['enter'])
     assert 'view=settings theme=dark' in (artifacts / 'edit-then-display.log').read_text()
-    assert run('chooser-cancel', ['--request', fixtures / 'valid-v1.qpr'],
+    assert run('chooser-cancel', ['--request', fixtures / 'valid-v4.qpr'],
                ['tab'] * 6 + ['enter', 'tab', 'tab', 'enter']) == (1, 0, 1, 0)
     assert run('chooser-escape', events=['tab'] * 6 + ['enter', 'escape']) == (0, 0, 0, 0)
-    assert run('replace-invalid', ['--request', fixtures / 'valid-v1.qpr'],
+    assert run('replace-invalid', ['--request', fixtures / 'valid-v4.qpr'],
                ['drop ' + str(fixtures / 'malformed.qpr')]) == (0, 5, 2, 0)
     assert run('drop-unicode', events=['drop ' + str(fixtures / 'Prüfung-東京.qpr')]) == (1, 0, 1, 0)
     assert run('proof-file', ['--request', fixtures / 'proof-v2.qpf']) == (0, 3, 1, 0)
@@ -66,7 +66,7 @@ with tempfile.TemporaryDirectory(prefix='quietproof-request-') as temporary:
     # The first sorted file is selectable through the actual chooser controls.
     selection = Path(temporary) / 'choose'
     selection.mkdir()
-    (selection / 'a.qpr').write_bytes((fixtures / 'valid-v1.qpr').read_bytes())
+    (selection / 'a.qpr').write_bytes((fixtures / 'valid-v4.qpr').read_bytes())
     assert run('chooser-select', ['--request', selection / 'a.qpr'],
                ['tab'] * 6 + ['enter', 'tab', 'tab', 'tab', 'enter']) == (1, 0, 2, 0)
 

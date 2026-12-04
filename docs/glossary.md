@@ -17,7 +17,7 @@ A 33-byte secp256k1 key used by supported P2WPKH and P2PKH relations. QuietProof
 
 ### Private key / spend key
 
-The secret scalar that authorizes spending. The wallet retains it in default PoSC; explicit legacy PoKC uses it locally as a private witness. It must never be placed in command arguments, shell history, environment variables, requests, or proof files.
+The secret scalar that authorizes spending. The wallet retains it during signing. It must never be placed in command arguments, shell history, environment variables, requests, or proof files.
 
 ### P2WPKH
 
@@ -46,23 +46,19 @@ A short-lived request created by the verifier. It identifies the verifier, purpo
 
 ### Circuit
 
-The arithmetic rules checked by the zero-knowledge proof. Each supported proof relation has its own pinned circuit identity. Default PoSC and explicit PoKC both bind one compressed-key hash across supported script kinds.
+The arithmetic rules checked by the zero-knowledge proof. The circuit checks the signature and compressed public-key fingerprint for the request.
 
 ### Nonce
 
 A fresh random value used once. Together with durable consumption, it prevents the same proof conversation from being replayed as a new one.
 
-### PoKC
-
-Proof of Key Control, the explicit legacy relation proving knowledge of the matching private scalar.
-
 ### PoSC
 
-Proof of Signature Custody, the default relation proving possession of a signature for the exact request. A private receipt permits same-request delegation; this does not prove private-key knowledge or signing time.
+Proof of Signature Custody, a proof of possession of a signature for the exact request. A private receipt permits same-request delegation; this does not prove private-key knowledge or signing time.
 
 ### Prover
 
-The party that creates the proof using a request-bound signature in default PoSC, or a private scalar in explicit PoKC.
+The party that creates the proof using a request-bound signature.
 
 ### Statement
 
@@ -74,7 +70,7 @@ The party or software that checks the proof, expected policy, replay state, and 
 
 ### Witness
 
-Private data used to satisfy a zero-knowledge circuit. Default PoSC uses the request-bound signature, compressed public key and derived intermediates; explicit PoKC uses the spend scalar and its derived intermediates. “Witness” in the proof-system sense is separate from Bitcoin transaction witness data.
+Private data used to satisfy a zero-knowledge circuit. PoSC uses the request-bound signature, compressed public key and derived intermediates. “Witness” in the proof-system sense is separate from Bitcoin transaction witness data.
 
 ### Zero-knowledge proof
 

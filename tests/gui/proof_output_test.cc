@@ -1,4 +1,5 @@
 #include "proof_output.h"
+#include "quietproof/signature_envelope.h"
 #include "node_probe.h"
 #include "wallet_session.h"
 #include "private_input.h"
@@ -30,37 +31,22 @@ int main(int argc,char** argv) {
   std::filesystem::path scratch;
   try {
     Check(argc>=3,"arguments"); const auto public_wire=Read(argv[1]);
-    QuietProofEnvelopeV1 envelope; Check(DecodeQuietProofEnvelope(public_wire,&envelope),"decode generated public proof");
-    std::vector<uint8_t> request_wire; Check(EncodeQuietProofStatement(envelope.statement,&request_wire),"encode exact reviewed request");
-    auto request=std::make_shared<const LoadedRequest>(LoadedRequest{{},request_wire,envelope.statement});
-    if(argc==4 && std::string(argv[3])=="--prepare-request") {
-      std::ofstream f(argv[2],std::ios::binary); f.write(reinterpret_cast<const char*>(request_wire.data()),request_wire.size()); Check(bool(f),"public request written"); return 0;
-    }
-    const bool fast=argc==4 && std::string(argv[3])=="--fast";
-    const ProofVerifier verifier=fast ? ProofVerifier{[](const auto&){return true;}} : ProofVerifier{};
-    const auto validation=ProofValidation::Run(request,envelope,[]{return false;},verifier);
-    Check(bool(validation.proof) && validation.proof->Bytes()==public_wire,"real generated proof verifies and encodes existing bytes"); ++scenarios;
+    QuietProofSignatureEnvelopeMetadataV4 metadata;
+    Check(InspectQuietProofSignatureEnvelope(public_wire,&metadata),"inspect signature proof");
+    QuietProofSignatureStatementV4 statement;
+    Check(DecodeQuietProofSignatureStatement(metadata.request,&statement),"decode request");
+    auto request=std::make_shared<const LoadedRequest>(LoadedRequest{{},metadata.request,{},statement});
+    auto validate = [&](const auto& reviewed, const auto& wire) {
+      return ProofValidation::RunSignature(reviewed, wire, metadata.proof_created_at, []{return false;});
+    };
+    const auto validation=validate(request,public_wire);
     auto proof=validation.proof;
-    std::vector<std::function<void(QuietProofStatementV1&)>> mutations={
-      [](auto& s){s.verifier+=".other";},[](auto& s){s.purpose+=".other";},[](auto& s){s.nonce[0]^=1;},
-      [](auto& s){s.bip322_message_hash[0]^=1;},[](auto& s){--s.not_before;},[](auto& s){++s.expires_at;},
-      [](auto& s){s.network=QuietProofNetwork::kMainnet;},[](auto& s){++s.claims[0].amount_sats;},
-      [](auto& s){s.claims[0].txid[0]^=1;},[](auto& s){++s.claims[0].vout;},
-      [](auto& s){s.claims[0].program[0]^=1;},[](auto& s){s.statement_version=2;s.claims[0].script_kind=QuietProofScriptKind::kP2pkh;}};
-    for(const auto& mutate:mutations) {
-      auto changed=envelope; mutate(changed.statement); int crypto_calls=0;
-      auto value=ProofValidation::Run(request,changed,[]{return false;},[&](const auto&){++crypto_calls;return true;});
-      Check(!value.proof && crypto_calls==0,"full statement mismatch rejected before crypto callback"); ++scenarios;
-    }
-    auto corrupt=envelope; corrupt.proof.bytes.back()^=128;
-    Check(!ProofValidation::Run(request,corrupt,[]{return false;},fast ? ProofVerifier{[](const auto&){return false;}} : ProofVerifier{}).proof,"corrupt proof rejected"); ++scenarios;
-    auto bad_bytes=request_wire; bad_bytes.back()^=1;
-    Check(!ProofValidation::Run(std::make_shared<const LoadedRequest>(LoadedRequest{{},bad_bytes,envelope.statement}),envelope,[]{return false;},verifier).proof,"reviewed wire/decoded disagreement rejected"); ++scenarios;
-    Check(!ProofValidation::Run(request,envelope,[]{return true;},verifier).proof,"validation cancels before native work"); ++scenarios;
-    bool cancel_validation=false;
-    Check(!ProofValidation::Run(request,envelope,[&]{return cancel_validation;},[&](const auto&){cancel_validation=true;return true;}).proof,"canceled validation result discarded after native boundary"); ++scenarios;
-    auto unencodable=envelope; unencodable.proof.bytes.clear();
-    Check(!ProofValidation::Run(request,unencodable,[]{return false;},[](const auto&){return true;}).proof,"incomplete encoded output cannot become sealed proof"); ++scenarios;
+    Check(proof && proof->Bytes()==public_wire,"real proof verifies before saving");
+    auto changed = metadata.request;
+    changed.back() ^= 1;
+    auto different=std::make_shared<const LoadedRequest>(LoadedRequest{{},changed,{},statement});
+    Check(!validate(different,public_wire).proof,"proof must match the reviewed bytes");
+    Check(!ProofValidation::RunSignature(request,public_wire,metadata.proof_created_at,[]{return true;}).proof,"canceled validation");
     const std::filesystem::path artifacts=argv[2]; std::filesystem::create_directories(artifacts);
     scratch=artifacts/("cases-"+std::to_string(getpid())); std::filesystem::create_directory(scratch);
     auto path=scratch/"output.qpf";
@@ -105,7 +91,7 @@ int main(int argc,char** argv) {
         Check(!worker->StartSave(job(path,id)),"repeated save refused while held");
         NodeConfiguration config{BitcoinCoreRpcConfig(QuietProofNetwork::kRegtest),{},{}};
         Check(!worker->Start(NodeProbeJob{10,config,{},false,{}}),"node probe cannot overlap save");
-        Check(!worker->StartWallet(WalletSessionJob{10,config,request,"primary",true},std::make_unique<PrivateInput>()),"key access cannot overlap save");
+        Check(!worker->StartValidation(ValidationJob{10,request,argv[1]}),"proof validation cannot overlap save");
         worker->CancelWallet(); gate.Release(); // Release before join/poll on every path.
         const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(8);
         while(worker->Running() && std::chrono::steady_clock::now()<until) std::this_thread::sleep_for(std::chrono::milliseconds(1));
@@ -121,22 +107,6 @@ int main(int argc,char** argv) {
     try { Check(closing->StartSave(job(path,id),close_hooks),"closing save started"); close_gate.Entered(); closing->CancelWallet(); close_gate.Release(); closing.reset(); }
     catch(...) { close_gate.Release(); if(closing)closing->CancelWallet(); closing.reset(); throw; }
     Check(close_gate.active==0,"close joined released save operation"); preserved(); ++scenarios;
-    for(const bool close_validation:{false,true}) {
-      Gate gate; auto validator=std::make_unique<NodeProbeWorker>();
-      try {
-        Check(validator->StartValidation(ValidationJob{23,request,argv[1]},[&](const auto&){gate.Hold();return true;}),"validation worker started");
-        gate.Entered(); Check(!validator->StartSave(job(path,id)),"save cannot overlap held native validation boundary");
-        validator->CancelWallet(); gate.Release();
-        if(close_validation) validator.reset();
-        else {
-          const auto until=std::chrono::steady_clock::now()+std::chrono::seconds(8);
-          while(validator->Running() && std::chrono::steady_clock::now()<until)std::this_thread::sleep_for(std::chrono::milliseconds(1));
-          Check(!validator->Running(),"invalidated validation settles after release");
-          auto late=validator->PollWallet(); Check(late && late->revision==23 && late->status==WalletSessionStatus::Canceled && !late->verified && !late->key,"late validation cannot publish proof or secrets");
-        }
-      } catch(...) { gate.Release(); if(validator)validator->CancelWallet(); validator.reset(); throw; }
-      gate.Release(); validator.reset(); Check(gate.active==0,"held validation released before close/join"); ++scenarios;
-    }
     save=RunSave(job(path,id),[]{return false;}); Check(save.committed && Read(path)==proof->Bytes(),"retry succeeds using retained verified public proof"); ++scenarios;
     id=existing(); SaveHooks durability; durability.sync_directory=[](int){errno=EIO;return -1;};
     save=RunSave(job(path,id),[]{return false;},durability);
@@ -156,7 +126,7 @@ int main(int argc,char** argv) {
     if(final.status==SaveStatus::NeedsOverwrite)final=RunSave(job(artifacts/"saved.qpf",final.existing),[]{return false;});
     Check(final.committed && Read(artifacts/"saved.qpf")==public_wire,"interoperable artifact saved using GUI output API"); NoTemporary(scratch);
     std::filesystem::remove_all(scratch);
-    std::cout<<"Proof output: "<<scenarios<<" scenarios, "<<checks<<" checks passed; native="<<!fast<<" held=0 in-flight=0\n";
+    std::cout<<"Proof output: "<<scenarios<<" scenarios, "<<checks<<" checks passed; native="<<true<<" held=0 in-flight=0\n";
     return 0;
   } catch(const std::exception& e) { if(!scratch.empty()){std::error_code ec;std::filesystem::remove_all(scratch,ec);} std::cerr<<"Proof output assertion: "<<e.what()<<'\n'; return 1; }
 }

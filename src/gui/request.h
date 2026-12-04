@@ -14,7 +14,6 @@ struct LoadedRequest {
   const std::filesystem::path path;
   const std::vector<uint8_t> bytes;
   const proofs::QuietProofStatementV1 statement;
-  // Separate relation; statement is populated only for legacy PoKC.
   const std::optional<proofs::QuietProofSignatureStatementV4> signature = {};
   proofs::QuietProofNetwork Network() const { return signature ? signature->network : statement.network; }
   const std::string& Verifier() const { return signature ? signature->verifier : statement.verifier; }

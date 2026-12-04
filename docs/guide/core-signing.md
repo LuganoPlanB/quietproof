@@ -49,7 +49,7 @@ P2PKH selects `bitcoin-message-ecdsa-v1` automatically. `authorize` uses that
 wallet's `signmessage`, checks canonical compressed-key compact headers 31–34
 and strict low-S, then creates an exclusive mode-0600 receipt. Unlock an encrypted
 wallet separately if needed. There is no automatic unlock, key export, profile
-retry or PoKC fallback. The selected `--rpc-wallet` names the signing endpoint;
+retry. The selected `--rpc-wallet` names the signing endpoint;
 the verifier needs chain access, not wallet access.
 
 Receipt-only proving needs no RPC or wallet and works with an RPC-disabled
@@ -100,8 +100,7 @@ cannot produce Full. See [the measured matrix](./sparrow#observed-compatibility)
 All procedures use **v4 only**, with one unchanged circuit and one PoSC proof.
 Reissue rejected v3 requests and all dependent signatures/receipts/proofs.
 The verifier derives the profile/digest from its retained request and local
-circuit policy. A signature wrapper cannot override them. PoKC remains a
-separate explicit `--proof-mode key-knowledge` workflow.
+circuit policy. A signature wrapper cannot override them.
 
 Primary references: [Core 32 signmessage RPC](https://bitcoincore.org/en/doc/32.0.0/rpc/wallet/signmessage/),
 [Core 32.1 message implementation](https://github.com/bitcoin/bitcoin/blob/v32.1/src/common/signmessage.cpp),

@@ -84,7 +84,7 @@ bool DecodeSignatureRequest(const std::vector<uint8_t>& request,
   if (request.size() >= 5 && std::memcmp(request.data(), "QPS1", 4) == 0 &&
       (request[4] == 1 || request[4] == 2)) {
     *error = proofs::QuietProofDecodeError::kMalformed;
-    std::cerr << "PoKC request requires explicit --proof-mode key-knowledge; PoSC requires a v4 request\n";
+    std::cerr << "Unsupported request version. Create a v4 signature-custody request.\n";
     return false;
   }
   if (request.size() >= 5 && std::memcmp(request.data(), "QPS1", 4) == 0 && request[4] == 3)

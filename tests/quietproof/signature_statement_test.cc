@@ -5,7 +5,6 @@
 #include <stdexcept>
 
 #include "cli/json.hpp"
-#include "pokc/prover.h"
 #include "quietproof/browser.h"
 #include "quietproof/signature_challenge.h"
 #include "quietproof/verifier.h"
@@ -160,17 +159,6 @@ void TestFixture(const nlohmann::json& vector) {
   max.claims.back().amount_sats = kQuietProofMaxMoneySats - 15 * max.claims[0].amount_sats;
   Require(QuietProofSignatureStatementValid(max) && Encode(max).size() <= 4096, "valid maximum rejected");
 
-  // Old proof APIs reject immediately, before circuit/proof work or progress.
-  QuietProofEnvelopeV1 envelope;
-  envelope.statement = statement;
-  envelope.envelope_version = 2;
-  envelope.proof_created_at = statement.not_before + 1;
-  bool progress = false;
-  Require(!QuietProofEnvelopeTimeValid(envelope) && !PoKCProofSupported(envelope) &&
-      !PoKCVerifyProof(envelope) &&
-      !PoKCProve(std::array<uint8_t, 32>{}, statement, &envelope,
-                 [&](const char*) { progress = true; }) && !progress,
-      "signature request reached scalar proof API");
   std::vector<uint8_t> metadata;
   // L8 adds public v4 metadata inspection in either build. Inspection carries
   // the exact request and no proof/circuit result; the scalar prove/verify and
@@ -187,16 +175,7 @@ void TestFixture(const nlohmann::json& vector) {
     wire.insert(wire.end(), 32, 1);
     for (uint32_t n : {1u,4u,128u,1u}) QuietProofAppendU32(&wire,n);
     wire.push_back(1);
-    Require(!DecodeQuietProofEnvelope(wire, &envelope, &error) && error == QuietProofDecodeError::kMalformed,
-        "old envelope reinterpreted v4");
-    bool called = false;
-    QuietProofVerifierConfig config;
-    config.verify_proof = [&](const auto&) { called = true; return true; };
-    Require(VerifyQuietProof(wire, config).result == QuietProofVerifyResult::kMalformedStatement && !called,
-        "cross-mode envelope reached verifier callback");
-    wire[9 + 10] = 2;
-    Require(!DecodeQuietProofEnvelope(wire, &envelope, &error) && error == QuietProofDecodeError::kUnsupported,
-        "unknown nested signing kind misclassified");
+    Require(!QuietProofBrowserInspect(wire, true, &metadata), "unsupported envelope accepted");
   }
 
   QuietProofSignatureChallengeOptions options;

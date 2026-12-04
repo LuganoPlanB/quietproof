@@ -24,7 +24,7 @@
 namespace proofs {
 
 // SHA-256 for the canonical 33-byte compressed SEC key produced by
-// KeyOwnershipCircuit.  The sole block is built here: SEC || 0x80 || zeroes
+// the caller.  The sole block is built here: SEC || 0x80 || zeroes
 // || uint64_be(264).  A v8 is least-significant-bit first, although SHA words
 // are assembled big endian; the SEC coordinate witness is MSB first and is
 // therefore reversed within each v8.  FlatSHA256Circuit packs its v32 round

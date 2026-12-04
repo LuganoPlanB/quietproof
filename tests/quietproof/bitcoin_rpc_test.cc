@@ -5,7 +5,7 @@
 #include "quietproof/detail/bitcoin_core_parse.h"
 #include "quietproof/bitcoin_core.h"
 #include "quietproof/verifier.h"
-#include "quietproof/challenge.h"
+#include "quietproof/signature_challenge.h"
 
 #include <array>
 #include <algorithm>
@@ -579,9 +579,11 @@ void TestDiscovery() {
           found.scan_height == 100, "sorted/current discovery observation");
   std::vector<QuietProofClaimV1> claims;
   for (const auto& coin : found.outputs) claims.push_back(coin.claim);
-  QuietProofStatementV1 statement;
-  QuietProofChallengeOptions options{QuietProofNetwork::kRegtest, "verifier", "proof-of-funds", "message"};
-  Require(CreateQuietProofChallenge(claims, options, &statement) && !statement.has_snapshot,
+  QuietProofSignatureStatementV4 statement;
+  QuietProofSignatureChallengeOptions options;
+    options.signing_kind = claims.front().script_kind;
+    options.request = {QuietProofNetwork::kRegtest, "verifier", "proof-of-funds", "message"};
+  Require(CreateQuietProofSignatureChallenge(claims, options, &statement) && !statement.has_snapshot,
           "discovery cannot feed challenge builder");
   reset(); discovery_fixture.txout = LookupTxOut("0.00000001", "2", "0014" + std::string(40, 'b'));
   run(BitcoinRpcErrorCode::kInconclusive, 6);
@@ -603,7 +605,7 @@ void TestDiscovery() {
     Require(found.outputs.size() == count && found.challenge_compatible == (count == 16) &&
             found.current_rechecked == (count == 16), "output count silently truncated");
     claims.clear(); for (const auto& coin : found.outputs) claims.push_back(coin.claim);
-    Require(CreateQuietProofChallenge(claims, options, &statement) == (count == 16), "builder excessive set contract");
+    Require(CreateQuietProofSignatureChallenge(claims, options, &statement) == (count == 16), "builder excessive set contract");
   }
   reset(); auto boundary = nlohmann::json::parse(ScanCoin(1, "1")); boundary["vout"] = 4294967295ULL;
   discovery_fixture.scan = ScanResult({boundary.dump()}); discovery_fixture.txout = LookupTxOut("1");
@@ -625,7 +627,7 @@ void TestDiscovery() {
   found = run(BitcoinRpcErrorCode::kNone, 3);
   Require(!found.challenge_compatible && !found.current_rechecked && found.outputs.size() == 2, "sum bound compatibility");
   claims.clear(); for (const auto& coin : found.outputs) claims.push_back(coin.claim);
-  Require(!CreateQuietProofChallenge(claims, options, &statement), "aggregate-overflow set built challenge");
+  Require(!CreateQuietProofSignatureChallenge(claims, options, &statement), "aggregate-overflow set built challenge");
   std::cout << "Scan discovery cases passed: " << cases << '\n';
 }
 
@@ -811,11 +813,13 @@ void TestTypedDiscovery() {
                           [](uint8_t byte) { return byte == 0xaa; }), "typed hash extraction");
       claims.push_back(coin.claim);
     }
-    QuietProofStatementV1 statement;
-    QuietProofChallengeOptions options{QuietProofNetwork::kRegtest, "verifier", "proof-of-funds", "message"};
+    QuietProofSignatureStatementV4 statement;
+    QuietProofSignatureChallengeOptions options;
+    options.signing_kind = claims.front().script_kind;
+    options.request = {QuietProofNetwork::kRegtest, "verifier", "proof-of-funds", "message"};
     std::vector<std::array<uint8_t, 20>> keys;
-    Require(CreateQuietProofChallenge(claims, options, &statement) && statement.statement_version == 2 &&
-            QuietProofDistinctPrograms(statement, &keys) && keys.size() == 1,
+    Require(CreateQuietProofSignatureChallenge(claims, options, &statement) && statement.statement_version == 4 &&
+            statement.claims.size() == claims.size(),
             "typed discovery challenge/grouping");
     for (const auto& invalid : {kDiscoveryScript, p2pkh + "00", p2pkh.substr(0, 48),
          "76a94c14" + std::string(40, 'a') + "88ac", "76a914" + std::string(40, 'b') + "88ac",
@@ -1036,25 +1040,6 @@ void SameEvidence(const QuietProofChainEvidence& a, const QuietProofChainEvidenc
           "legacy/native evidence differs");
   // Details are adapter-authored diagnostics, not authorization inputs.
 }
-QuietProofEnvelopeV1 ParityEnvelope(QuietProofNetwork network = QuietProofNetwork::kRegtest) {
-  QuietProofEnvelopeV1 envelope;
-  auto& statement = envelope.statement;
-  statement.network = network;
-  statement.verifier = "verifier";
-  statement.purpose = "proof-of-funds";
-  statement.not_before = 1;
-  statement.expires_at = 9;
-  statement.nonce[0] = 1;
-  statement.bip322_message_hash[0] = 2;
-  QuietProofClaimV1 claim;
-  claim.txid[0] = 3;
-  claim.amount_sats = 1;
-  claim.program.fill(0xaa);
-  statement.claims = {claim};
-  envelope.proof.circuit_digest[0] = 1;
-  envelope.proof.bytes = {1};
-  return envelope;
-}
 std::vector<std::string> ParityResponses(const std::string& chain = "regtest") {
   return {LookupTip(chain), LookupTxOut(), LookupTip(chain)};
 }
@@ -1141,176 +1126,20 @@ void TestProviderParity() {
   compare(duplicate, request, Status::kMalformed, Status::kMalformed);
   std::cout << "Provider parity fixtures passed: " << cases << '\n';
 }
-void TestVerifierParity() {
-  using Result = QuietProofVerifyResult;
-  size_t cases = 0;
-  using Configure = std::function<void(QuietProofVerifierConfig&)>;
-  auto check = [&](const QuietProofEnvelopeV1& envelope, const std::vector<std::string>& results,
-                   Result expected, Configure configure = {}, bool replay = false,
-                   size_t fail_at = size_t(-1), bool same_claim_evidence = true) {
-    std::vector<uint8_t> wire;
-    Require(EncodeQuietProofEnvelope(envelope, &wire), "encode verifier parity envelope");
-    QuietProofVerification previous;
-    size_t previous_calls = 0;
-    for (bool use_native : {false, true}) {
-      lookup_fixture = {}; lookup_fixture.results = results; lookup_fixture.fail_at = fail_at;
-      size_t cursor = 0;
-      BitcoinCoreCurrentTipProvider legacy("/fixture/bitcoin-cli", envelope.statement.network,
-          [&](const std::vector<std::string>&) {
-            Require(cursor < results.size(), "verifier parity fixture exhausted");
-            const auto index = cursor++;
-            return QuietProofProcessResult{index == fail_at ? 1 : 0, results[index], ""};
-          });
-      NativeFixtureProvider native(envelope.statement.network);
-      QuietProofVerifierConfig config;
-      config.provider = use_native ? static_cast<QuietProofChainProvider*>(&native) : &legacy;
-      config.policy.now = 2;
-      config.policy.verifier = "verifier";
-      config.policy.purpose = envelope.statement.purpose;
-      config.min_confirmations = 1;
-      size_t nonce_attempts = 0, consumed = 0;
-      bool seen = false;
-      config.policy.nonce_seen = [&](const auto&) { return seen; };
-      config.policy.consume_nonce = [&](const auto& nonce) {
-        Require(nonce == envelope.statement.nonce, "verifier changed nonce");
-        ++nonce_attempts;
-        if (seen) return false;
-        seen = true; ++consumed; return true;
-      };
-      config.verify_proof = [](const auto&) { return true; };
-      if (configure) configure(config);
-      const auto outcome = VerifyQuietProof(wire, config);
-      const size_t calls = use_native ? lookup_fixture.requests.size() : cursor;
-      Require(outcome.result == expected, "legacy/native verifier result");
-      const bool success = expected == Result::kValidCurrent;
-      Require(consumed == (success ? 1 : 0) && nonce_attempts == (success ? 1 : 0),
-              "failed verification consumed or attempted nonce");
-      if (use_native) {
-        Require(outcome.result == previous.result && outcome.total_sats == previous.total_sats,
-                "legacy rejection became native authorization");
-        if (same_claim_evidence) {
-          Require(outcome.claims.size() == previous.claims.size() && calls == previous_calls,
-                  "verifier evidence/call parity");
-          for (size_t i = 0; i < outcome.claims.size(); ++i) SameEvidence(outcome.claims[i], previous.claims[i]);
-        }
-      }
-      if (replay) {
-        Require(success && VerifyQuietProof(wire, config).result == Result::kInvalidProof &&
-                consumed == 1 && nonce_attempts == 1 &&
-                (use_native ? lookup_fixture.requests.size() : cursor) == calls,
-                "replay reached RPC or consumed nonce twice");
-      }
-      previous = outcome; previous_calls = calls;
-    }
-    ++cases;
-  };
-  auto envelope = ParityEnvelope();
-  auto responses = ParityResponses();
-  for (unsigned i = 0; i < 5; ++i) {
-    auto network = static_cast<QuietProofNetwork>(i);
-    check(ParityEnvelope(network), ParityResponses(QuietProofBitcoinCoreChainName(network)), Result::kValidCurrent, {}, true);
-  }
-  check(envelope, responses, Result::kStaleSnapshot, [](auto& c) { c.min_confirmations = 3; });
-  check(envelope, responses, Result::kStateInconclusive, [](auto& c) { c.minimum_total_sats = 2; });
-  for (const Configure& policy : std::vector<Configure>{
-       [](auto& c) { c.policy.verifier = "other"; }, [](auto& c) { c.policy.purpose = "other"; },
-       [](auto& c) { c.policy.now = 9; }, [](auto& c) { c.policy.now = 0; },
-       [](auto& c) { c.policy.max_lifetime = 1; },
-       [](auto& c) { c.policy.nonce_seen = [](const auto&) { return true; }; },
-       [](auto& c) { c.verify_proof = [](const auto&) { return false; }; }})
-    check(envelope, {}, Result::kInvalidProof, policy);
-  check(envelope, responses, Result::kInvalidProof, [](auto& c) { c.policy.consume_nonce = {}; });
-  check(envelope, {}, Result::kUnsupported, [](auto& c) { c.supports = [](const auto&) { return false; }; });
-  auto historical = envelope; historical.statement.has_snapshot = true;
-  historical.statement.snapshot[0] = 1; historical.statement.snapshot_height = 100;
-  check(historical, {}, Result::kStateInconclusive);
-  auto bound = envelope; bound.statement.has_bridge_binding = true;
-  bound.statement.purpose = "bridge-authorization";
-  bound.statement.bridge.destination_commitment[0] = 1;
-  bound.statement.bridge.lock_id[0] = 1;
-  bound.statement.bridge.asset_id = "asset";
-  check(bound, responses, Result::kBridgeRejected);
-  check(bound, responses, Result::kBridgeRejected, [](auto& c) { c.bridge_authorized = [](const auto&) { return false; }; });
-  check(bound, responses, Result::kValidCurrent, [](auto& c) { c.bridge_authorized = [](const auto&) { return true; }; });
-  auto multiple = envelope; auto second = multiple.statement.claims[0]; second.txid[0] = 4;
-  multiple.statement.claims.push_back(second);
-  auto both = responses; both.insert(both.end(), responses.begin(), responses.end());
-  check(multiple, both, Result::kValidCurrent, {}, true);
-  for (bool change_height : {false, true}) {
-    auto changed = both;
-    const auto hash = change_height ? kLookupBlock : std::string(64, 'b');
-    changed[3] = changed[5] = LookupTip("regtest", hash, change_height ? 101 : 100);
-    changed[4] = LookupTxOut("0.00000001", "2", "0014" + std::string(40, 'a'), hash);
-    check(multiple, changed, Result::kStateInconclusive);
-  }
-  for (const auto& txout : {std::string("null"), LookupTxOut("0.00000002"),
-       LookupTxOut("0.00000001", "2", "0014" + std::string(40, 'b')),
-       LookupTxOut("0.00000001", "2", "0014" + std::string(40, 'a'), std::string(64, 'b')),
-       LookupTxOut("1e-8"), LookupTxOut("0.000000001"), LookupTxOut("1", "-1"),
-       LookupTxOut("-1"), LookupTxOut("21000000.00000001"), LookupTxOut("\"0.1\""),
-       LookupTxOut("1", "18446744073709551616"), LookupTxOut("1", "1.5"),
-       LookupTxOut("1", "2", "0014FF"), std::string("{"), std::string("{}")}) {
-    auto failed = responses; failed[1] = txout;
-    check(envelope, failed, Result::kStateInconclusive);
-  }
-  auto wrong = ParityResponses("main"); check(envelope, wrong, Result::kStateInconclusive);
-  auto moved = responses; moved[2] = LookupTip("regtest", kLookupBlock, 101);
-  check(envelope, moved, Result::kStateInconclusive, {}, false, size_t(-1), false);
-  for (size_t at = 0; at < 3; ++at)
-    check(envelope, responses, Result::kStateInconclusive, {}, false, at, false);
-  // Earlier native failures may contain less partial evidence, but the unchanged
-  // verifier rejects both backends before attempting nonce consumption.
-  for (const auto& txout : {LookupTxOut("0"), LookupTxOut("1", "2", "0020" + std::string(64, 'a'))}) {
-    auto failed = responses; failed[1] = txout;
-    check(envelope, failed, Result::kStateInconclusive, {}, false, size_t(-1), false);
-  }
-  // Atomic nonce-store rejection models another verifier winning the race
-  // after nonce_seen. Authorization fails even though all chain evidence passed.
-  for (bool use_native : {false, true}) {
-    lookup_fixture = {}; lookup_fixture.results = responses;
-    size_t cursor = 0, attempts = 0;
-    BitcoinCoreCurrentTipProvider legacy("/fixture/bitcoin-cli", envelope.statement.network,
-        [&](const auto&) { return QuietProofProcessResult{0, responses.at(cursor++), ""}; });
-    NativeFixtureProvider native(envelope.statement.network);
-    QuietProofVerifierConfig config;
-    config.provider = use_native ? static_cast<QuietProofChainProvider*>(&native) : &legacy;
-    config.policy.now = 2; config.policy.verifier = "verifier"; config.policy.purpose = "proof-of-funds";
-    config.policy.nonce_seen = [](const auto&) { return false; };
-    config.policy.consume_nonce = [&](const auto&) { ++attempts; return false; };
-    config.verify_proof = [](const auto&) { return true; };
-    std::vector<uint8_t> wire;
-    Require(EncodeQuietProofEnvelope(envelope, &wire), "encode nonce race fixture");
-    Require(VerifyQuietProof(wire, config).result == Result::kInvalidProof && attempts == 1,
-            "nonce race rejection authorized");
-  }
-  ++cases;
-  std::cout << "Verifier parity fixtures passed: " << cases << " per backend\n";
-}
 void TestPublicProviderHttp(const std::string& url, const std::string& cookie, const std::string& scenario) {
   auto config = Config(); config.rpc_url = url; config.rpc_cookie = cookie;
   BitcoinCoreRpc provider(config);
-  auto envelope = ParityEnvelope();
-  QuietProofChainRequest request{envelope.statement.network, envelope.statement.claims[0].txid};
+  QuietProofClaimV1 claim;
+  claim.txid[0] = 3; claim.amount_sats = 1; claim.program.fill(0xaa);
+  QuietProofChainRequest request{QuietProofNetwork::kRegtest, claim.txid};
   const auto evidence = provider.Lookup(request);
   if (scenario == "provider-ok") {
     Require(evidence.status == QuietProofChainStatus::kUnspent && evidence.amount_sats == 1 &&
             evidence.confirmations == 2 && evidence.height == 100 &&
-            QuietProofMatchClaim(envelope.statement.claims[0], request.network, evidence) == QuietProofChainStatus::kUnspent,
+            QuietProofMatchClaim(claim, request.network, evidence) == QuietProofChainStatus::kUnspent,
             "public native HTTP forwarding/evidence");
   } else Require(evidence.status == QuietProofChainStatus::kInconclusive, "public native null lookup");
-  QuietProofVerifierConfig verifier;
-  verifier.provider = &provider;
-  verifier.policy.now = 2; verifier.policy.verifier = "verifier"; verifier.policy.purpose = "proof-of-funds";
-  size_t consumed = 0;
-  verifier.policy.consume_nonce = [&](const auto&) { ++consumed; return true; };
-  verifier.verify_proof = [](const auto&) { return true; };
-  verifier.min_confirmations = 1;
-  std::vector<uint8_t> wire;
-  Require(EncodeQuietProofEnvelope(envelope, &wire), "public provider envelope");
-  const auto result = VerifyQuietProof(wire, verifier);
-  Require(result.result == (scenario == "provider-ok" ? QuietProofVerifyResult::kValidCurrent :
-                                                       QuietProofVerifyResult::kStateInconclusive) &&
-          consumed == (scenario == "provider-ok" ? 1 : 0), "public provider verifier/nonce contract");
+
 }
 void TestHttp(const std::string& url, const std::string& cookie, const std::string& scenario) {
   auto config = Config();
@@ -1464,7 +1293,7 @@ int main(int argc, char** argv) {
     else if (argc == 5 && std::string(argv[1]) == "--http") TestHttp(argv[2], argv[3], argv[4]);
     else if (argc == 5 && std::string(argv[1]) == "--rpc") TestClientHttp(argv[2], argv[3], argv[4]);
     else if (argc == 4 && std::string(argv[1]) == "--rotate") TestRotation(argv[2], argv[3]);
-    else if (argc == 1) { TestConfig(); TestCallbacks(); TestCookies(); TestEnvelopes(); TestExactMoney(); TestRequests(); TestLookup(); TestProviderParity(); TestVerifierParity(); TestDiscovery(); TestWalletDiscovery(); TestTypedDiscovery(); TestJsonErasure(); }
+    else if (argc == 1) { TestConfig(); TestCallbacks(); TestCookies(); TestEnvelopes(); TestExactMoney(); TestRequests(); TestLookup(); TestProviderParity(); TestDiscovery(); TestWalletDiscovery(); TestTypedDiscovery(); TestJsonErasure(); }
     else throw std::runtime_error("invalid test arguments");
     std::cout << "RPC adapter checks passed\n";
     return 0;

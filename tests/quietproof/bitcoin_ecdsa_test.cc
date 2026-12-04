@@ -22,7 +22,7 @@
 #include "circuits/logic/bit_plucker_encoder.h"
 #include "circuits/logic/compiler_backend.h"
 #include "circuits/logic/logic.h"
-#include "pokc/crt_guard.h"
+#include "algebra/crt.h"
 #include "random/secure_random_engine.h"
 #include "random/transcript.h"
 #include "sumcheck/prover_layers.h"
@@ -92,7 +92,7 @@ Advice Baseline() {
 
 void Metrics(const Circuit<Field>& circuit, const QuadCircuit<Field>& quad, double seconds) {
   const size_t block = circuit.ninputs - circuit.npub_in + quad.nquad_terms_ + 1;
-  Require(PoKCCrtBlockSupported(block), "CRT capacity exceeded before proof allocation");
+  Require(block <= crt::kOmegaOrder, "CRT capacity exceeded before proof allocation");
   ZkProof<Field> proof(circuit, kRate, kQueries, block);
   Require(proof.param.valid(), "invalid unchanged-security proof geometry");
   size_t transform = 1;
@@ -163,7 +163,7 @@ void Stream(const Circuit<Field>& circuit) {
 
 void RunProof(const Circuit<Field>& circuit, const QuadCircuit<Field>& quad, const char* output) {
   const size_t block = circuit.ninputs - circuit.npub_in + quad.nquad_terms_ + 1;
-  Require(PoKCCrtBlockSupported(block), "CRT guard failed");
+  Require(block <= crt::kOmegaOrder, "CRT guard failed");
   auto input = Inputs(circuit, Nat(1), Baseline());
   Require(Evaluate(circuit, input->clone()), "proof positive constraint control failed");
   using CF = CrtConvolutionFactory<CRT256<Field>, Field>;
@@ -234,7 +234,7 @@ void HashMetrics(const Circuit<Field>& ecdsa, const QuadCircuit<Field>& eq) {
             << " depth=" << quad.depth_ << " projected_combined_block=" << projected_block
             << " projected_combined_layers=" << projected_depth << " projected_crt_transform=" << transform
             << " crt_capacity=" << crt::kOmegaOrder << " peak_bytes=" << PeakBytes() << std::endl;
-  Require(PoKCCrtBlockSupported(projected_block), "additive composition estimate exceeds CRT capacity");
+  Require(projected_block <= crt::kOmegaOrder, "additive composition estimate exceeds CRT capacity");
 }
 }  // namespace
 }  // namespace proofs

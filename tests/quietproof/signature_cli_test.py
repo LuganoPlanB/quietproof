@@ -139,7 +139,7 @@ def main():
                     run(verify(['--expected-request', request_path, '--max-tip-age', age]), 64)
                 run(['verify', output, '--proof-mode', 'key-knowledge', '--nonce-store', nonce_store, '--max-tip-age', '60'], 64)
                 run(['verify', output, '--proof-mode', 'key-knowledge', '--expected-request', request_path, '--nonce-store', nonce_store], 64)
-                require(run(['verify', output, '--proof-mode', 'key-knowledge', '--nonce-store', nonce_store], 66).returncode == 66,
+                require(run(['verify', output, '--proof-mode', 'key-knowledge', '--nonce-store', nonce_store], 64).returncode == 64,
                         'explicit legacy mode accepted a signature envelope')
                 changed_path = root/'other-request.qpr'
                 for field in ('nonce', 'verifier', 'network', 'signing_kind', 'claims'):
@@ -171,7 +171,7 @@ def main():
             help_result = run(['--help'])
             require(all(s in help_result.stdout for s in (b'private authorisation capability', b'delegate', b'.qpf is public', b'signing time')), 'help claim/delegation wording')
             require(b'defaults to signature-possession' in help_result.stdout and
-                    b'--proof-mode key-knowledge' in help_result.stdout, 'default/legacy help missing')
+                    b'--proof-mode key-knowledge' not in help_result.stdout, 'incorrect proof-mode help')
             saved = copy.deepcopy(base)
             for kind in (0, 1):
                 homogeneous = copy.deepcopy(saved)
@@ -187,11 +187,8 @@ def main():
                 legacy = root/f'legacy-{kind}.qpr'
                 legacy_command = list(command)
                 legacy_command[legacy_command.index('--output') + 1] = legacy
-                run([*legacy_command, '--proof-mode', 'key-knowledge'])
-                require(legacy.read_bytes()[4] == (1 if kind == 0 else 2), 'explicit legacy request version')
-                run(['prove', '--request', legacy, '--receipt-input', receipt_path, '--output', output],
-                    66 if args.disabled else 65)
-                run(['prove', '--proof-mode', 'key-knowledge', '--request', legacy, '--output', output], 65)
+                run([*legacy_command, '--proof-mode', 'key-knowledge'], 64)
+                require(not legacy.exists(), 'retired request was created')
             for command in (create(), prove(['--receipt-input', receipt_path]), authorize(),
                             verify(['--expected-request', request_path])):
                 run([*command, '--proof-mode', ''], 64)
@@ -296,10 +293,9 @@ def main():
                 run(create(extra=['--proof-mode', 'signature-possession', '--proof-mode', 'signature-possession']), 64)
                 old = root/'scalar.qpr'
                 scalar = ['challenge', 'create', '--proof-mode', 'key-knowledge', '--network', 'regtest', '--output', old, *claim_options(base)]
-                run(scalar)
-                require(old.read_bytes()[4] == 2, 'explicit typed key-knowledge changed')
-                run(['prove', *mode, '--request', old, '--output', output, '--receipt-input', receipt_path], 65)
-                run(['prove', '--proof-mode', 'key-knowledge', '--request', request_path, '--output', output], 66)
+                run(scalar, 64)
+                require(not old.exists(), 'retired challenge created a file')
+                run(['prove', '--proof-mode', 'key-knowledge', '--request', request_path, '--output', output], 64)
                 run(prove(), 64)
                 run(prove(['--receipt-input', receipt_path, '--rpc-wallet', peer.wallet]), 64)
                 run(prove(['--receipt-input', receipt_path, *endpoint]), 64)

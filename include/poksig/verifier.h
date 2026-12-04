@@ -9,7 +9,7 @@
 #include "algebra/reed_solomon.h"
 #include "arrays/dense.h"
 #include "circuit/signature_possession.h"
-#include "pokc/crt_guard.h"
+#include "algebra/crt.h"
 #include "random/transcript.h"
 #include "util/byte_cursor.h"
 #include "zk/zk_proof.h"
@@ -41,7 +41,7 @@ struct PoKSigCircuitState {
   size_t block = circuit->ninputs - circuit->npub_in + quad.nquad_terms_ + 1;
   bool qualified() const {
     return circuit->npub_in == PoKSigParametersV1::kPublicInputs &&
-        PoKCCrtBlockSupported(block) && PoKSigCircuitDigest(*circuit) == PoKSigExpectedCircuitDigest();
+        block <= crt::kOmegaOrder && PoKSigCircuitDigest(*circuit) == PoKSigExpectedCircuitDigest();
   }
 };
 }  // namespace

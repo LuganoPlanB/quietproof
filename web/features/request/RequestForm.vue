@@ -189,7 +189,7 @@ async function saveRequest() {
       <h2>Review the request</h2>
       <p>These facts were decoded from the canonical request. Editing any input clears this preview. A new creation generates a fresh nonce.</p>
       <dl>
-        <dt>Proof mode</dt><dd>{{ preview.metadata.proofMode === 'signature-possession' ? 'Signature possession · request-bound authorization' : 'Private-key knowledge' }}</dd>
+        <dt>Proof mode</dt><dd>Signature possession · request-bound authorization</dd>
         <template v-if="preview.metadata.proofMode === 'signature-possession'"><dt>Signing kind · procedure</dt><dd>{{ preview.metadata.signingKind.toUpperCase() }} · {{ preview.metadata.signatureProfileLabel }} ({{ preview.metadata.signatureProfileName }} · v{{ preview.metadata.signatureProfileVersion }})</dd></template>
         <dt>Network · statement version</dt><dd>{{ preview.metadata.network }} · v{{ preview.metadata.statementVersion }}</dd>
         <dt>Intended verifier</dt><dd>{{ preview.metadata.verifier }}</dd>

@@ -30,7 +30,7 @@ for (const network of ['mainnet', 'signet']) for (const kind of ['p2wpkh', 'p2pk
     assert.equal(result.requiresFreshVerification, true);
     assert.match(result.provider.trust, /non-atomic/);
     assert.equal(h.requests.length, 3);
-    assert.ok(encodeRequestOptions({ network, claims: result.claims, lifetimeSeconds: 60,
+    assert.ok(encodeRequestOptions({ network, claims: result.claims, lifetimeSeconds: 60, signingKind: kind, signatureProfile: 1, signatureProfileVersion: 1,
       verifier: 'test', purpose: 'test', message: '' }).byteLength);
     for (const { url, options } of h.requests) {
       assert.ok(url.startsWith(h.provider.endpoint + '/'));

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure real PoKC/PoSC APIs serially with a disposable, unfunded test key."""
+"""Measure real the PoSC API serially with a disposable, unfunded test key."""
 import argparse
 import copy
 from datetime import datetime, timezone
@@ -87,7 +87,7 @@ def main():
                 fd = os.open(fixture, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
                 with os.fdopen(fd, 'w') as stream:
                     json.dump({'request': derived['request'].hex(), 'receipt': receipt.hex()}, stream)
-                for mode in ('pokc', 'posc'):
+                for mode in ('posc',):
                     process_started_utc = utc()
                     start = time.monotonic()
                     result = subprocess.run([str(driver), str(fixture), mode, str(args.rounds)],

@@ -12,54 +12,6 @@
   "driver_sha256": "3fa6885c7402cad06425189ffaf41dfcd4f339c3775906fe205eb4e3923d10bc",
   "measurements": [
     {
-      "relation": "pokc",
-      "started_process_utc": "2026-11-02T13:09:59.111197+00:00",
-      "elapsed_s": 144.80658182996558,
-      "exit_code": 0,
-      "result": {
-        "circuit_bytes": 24876346,
-        "circuit_digest": "0e26e001123e5ef89ab54ed278721f672d87a85a4a2f37c8b89d00a8b16540d3",
-        "claims": 1,
-        "crt_block_enc": 2070533,
-        "inputs": 3031,
-        "keys": 1,
-        "process_peak_rss_bytes": 1530396672,
-        "public_inputs": 21,
-        "quad_terms": 2067522,
-        "queries": 128,
-        "rate": 4,
-        "relation": "PoKC",
-        "request_bytes": 187,
-        "rows": [
-          {
-            "envelope_bytes": 46879304,
-            "proof_bytes": 46879052,
-            "prove_s": 29.494706189,
-            "round": 1,
-            "verified": true,
-            "verify_s": 19.501846393
-          },
-          {
-            "envelope_bytes": 46880008,
-            "proof_bytes": 46879756,
-            "prove_s": 27.497800633,
-            "round": 2,
-            "verified": true,
-            "verify_s": 19.482201148
-          },
-          {
-            "envelope_bytes": 46879944,
-            "proof_bytes": 46879692,
-            "prove_s": 27.156427696,
-            "round": 3,
-            "verified": true,
-            "verify_s": 19.595175342
-          }
-        ],
-        "script_kind": "p2wpkh"
-      }
-    },
-    {
       "relation": "posc",
       "started_process_utc": "2026-11-02T13:12:23.918023+00:00",
       "elapsed_s": 226.55293386202538,
@@ -120,20 +72,9 @@
     "include/circuit/compressed_key_sha256.h": "2ea36c2546f321f6d18ee7dcde90e63fff69a324bb49875460c36d3816e54f96",
     "include/circuit/compressed_key_sha256_witness.h": "2166e2d3ce22fc3a624c56e977ad930b4ccc706a11fc73d7e8e4282d82ff482e",
     "include/circuit/hash160.h": "c9d073c92f0b2fe814d28bfe30a87471560fb1d95e72b350fbfc6ea7a5ec4bb6",
-    "include/circuit/key_ownership.h": "fca4b3e7294dbf537ccbac435aa13346eda2447c88e565a4262f0a2467eaacc9",
-    "include/circuit/key_ownership_witness.h": "2c8e5aa8e1122a82f323f8bd7d2482c5e6a2e902a9b2ed6bfa51b9a952e264c5",
-    "include/circuit/p2sh_multisig.h": "3f0f1286a5d1df50f82c4c80f4ae746a59e668a62e094351947e64ffdcb78975",
-    "include/circuit/p2sh_multisig_witness.h": "4351643e48fc11aab53fdc8b4f1b67ab7e49155062c609060a505839a8236514",
-    "include/circuit/pokc_circuit.h": "392e9cde50171ea557f174d330834b44f2ee6b2419b440fee38633ca8d61bdcd",
-    "include/circuit/pokc_witness.h": "7a29bf842a7aae4b7e399f8711fe16a3a2d8078ffefec91e6ccd5f671b9256a8",
     "include/circuit/signature_possession.h": "431f2a9a52adb77ced8f8b8e8d3d3a39224ef28fc71a8cb4c93c25bf8eb7e5af",
     "include/circuit/signature_possession_circuit.h": "6304e5667a5700a066aae8210bee3f96830f356764f4f7bfd40e3f63dac0cc47",
     "include/circuit/signature_possession_witness.h": "40456caa5d2af441766258c4a20008aed0fc921eab974dab90f7ea3c5816705c",
-    "include/pokc/crt_guard.h": "d4a1656318cf21901b2a5ee1d0c0c9d918d13ac4066556e6474a3c47636ea21d",
-    "include/pokc/p2sh_multisig.h": "f86a26e25aa2e23d6255d7f516ec8590dff5d00734ad7537946e36018ea77406",
-    "include/pokc/proof.h": "1f918d9449ca7a938913b3c559456e64e5b720ef4781144961345273b4a52b90",
-    "include/pokc/prover.h": "e78f443479d0f482e59c6487cc582d515f8f65d995b10db38af4ab5a0e426472",
-    "include/pokc/verifier.h": "da99367e5290c38ad38a35446f4caec23316e7e78880209245eeba59a9d81ca8",
     "include/poksig/proof.h": "1ca2d4d7e3f66f6a11b3cf1fde906aa7f5416317d9a6de67376039e2cbcffef6",
     "include/poksig/prover.h": "903ff5597638d6cdd8f205242690d420452429030beeb41b9ec0f0290ac14d8f",
     "include/poksig/verifier.h": "2a1234a50a5b59653aef3ce49be200c77e5fbbfde8bf7e5e460180abf7d35dcf",
@@ -160,7 +101,7 @@
   "signature_request_sha256": "80004f9a770c0c2861fe327158c67663524e4fe770b4624158363e5e35f6af8c",
   "request_expires_at": 1793711399,
   "finished_utc": "2026-11-02T13:16:10.471368+00:00",
-  "source_commit_role": "Worktree base revision; source_sha256 binds every measured application header and benchmark producer, including the new uncommitted measurement tool. Documentation was added after timing.",
+  "source_commit_role": "Worktree base revision. The original record also identifies the uncommitted measurement tool and all headers present during timing.",
   "build": {
     "compiler": "c++ (Debian 14.2.0-19) 14.2.0",
     "flags": "-O3 -DNDEBUG -std=gnu++20",
@@ -173,5 +114,6 @@
     "sdk_archive_sha256": "031f524a792493422dcfd7bb659b6ff1d385f689a628e9e8af11b242ef7748fe",
     "command": "cmake --build build-native-signature --target quietproof-relation-benchmark --parallel 2"
   },
-  "fixture_note": "Same P2WPKH claim/key and common text fields. PoSC retains the optional 36-byte public snapshot binding; PoKC omits it. Request-size delta includes that metadata; no fixed format-overhead claim."
+  "fixture_note": "The measured PoSC request includes a 36-byte public snapshot binding.",
+  "original_record": "https://github.com/LuganoPlanB/quietproof/blob/8c3a711e9556f9032632d57e2279b1beed489113/docs/public/benchmarks/relations-2026-11-02.json"
 }

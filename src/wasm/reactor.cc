@@ -78,10 +78,10 @@ uint32_t verification_result() {
 }  // namespace
 
 extern "C" uint32_t quietproof_wasm_abi_version() { return 3; }
-// Bit zero: existing key knowledge; bit one: signature possession. Neither
+// Bit zero is reserved. Bit one indicates signature custody. Neither
 // inspection nor untrusted proof metadata can enable a compiled-out mode.
 extern "C" uint32_t quietproof_wasm_capabilities() {
-  return 1u | (proofs::kQuietProofSignatureModeEnabled ? 2u : 0u);
+  return proofs::kQuietProofSignatureModeEnabled ? 2u : 0u;
 }
 extern "C" uint32_t quietproof_wasm_profile_capabilities() {
   last_error = "";
@@ -90,7 +90,7 @@ extern "C" uint32_t quietproof_wasm_profile_capabilities() {
 }
 
 extern "C" void* quietproof_wasm_alloc(uint32_t size) {
-  if (size == 0 || size > proofs::kQuietProofMaxEnvelopeBytes) return nullptr;
+  if (size == 0 || size > proofs::kQuietProofSignatureMaxEnvelopeBytes) return nullptr;
   void* pointer = std::malloc(size);
   if (pointer) allocations.emplace(pointer, size);
   return pointer;
@@ -117,7 +117,7 @@ extern "C" uint32_t quietproof_wasm_prepare(const uint8_t* proof, uint32_t proof
   quietproof_wasm_reset();
   if (context_id == UINT32_MAX) return fail("Context identifiers exhausted; recreate worker");
   ++context_id; // Invalidates all previous phases even on failed preparation.
-  if (!owned(proof, proof_size) || proof_size > proofs::kQuietProofMaxEnvelopeBytes ||
+  if (!owned(proof, proof_size) || proof_size > proofs::kQuietProofSignatureMaxEnvelopeBytes ||
       !owned(policy, policy_size) || policy_size > 8192) return fail("Invalid verification input");
   if (proofs::QuietProofIsPrivateReceiptInput(proof, proof_size)) return fail("private_receipt_input");
   if (proof_size >= 5 && proof[4] == 3)
@@ -128,16 +128,10 @@ extern "C" uint32_t quietproof_wasm_prepare(const uint8_t* proof, uint32_t proof
   uint64_t now;
   if (!realtime(&now)) return fail("Browser clock unavailable", 3);
   verification = std::make_unique<proofs::QuietProofBrowserVerification>();
-  bool prepared;
-  if (proof_size >= 5 && proof[4] == proofs::kQuietProofSignatureStatementVersion) {
-    prepared = proofs::PrepareQuietProofBrowserSignature(verification.get(),
-        std::vector<uint8_t>(proof, proof + proof_size), std::move(expected), now);
-  } else {
-    proofs::QuietProofEnvelopeV1 envelope;
-    if (!proofs::DecodeQuietProofEnvelope(std::vector<uint8_t>(proof, proof + proof_size), &envelope))
-      return fail("Malformed or unsupported proof");
-    prepared = verification->Prepare(std::move(envelope), std::move(expected), now);
-  }
+  if (proof_size < 5 || proof[4] != proofs::kQuietProofSignatureStatementVersion)
+    return fail("Unsupported proof version", 5);
+  const bool prepared = proofs::PrepareQuietProofBrowserSignature(verification.get(),
+      std::vector<uint8_t>(proof, proof + proof_size), std::move(expected), now);
   if (!prepared)
     return fail(verification->error(), verification->unsupported() ? 5 : 4);
   return verification_result();
@@ -261,38 +255,13 @@ extern "C" uint32_t quietproof_wasm_create_request(const uint8_t* input,
       return fail("Signature request encoding failed");
     return 0;
   }
-  proofs::QuietProofChallengeOptions options;
-  std::vector<proofs::QuietProofClaimV1> claims;
-  if (!proofs::DecodeQuietProofBrowserOptions(bytes, &options, &claims))
-    return fail("Malformed request options");
-  proofs::QuietProofStatementV1 statement;
-  proofs::QuietProofChallengeError error;
-  const auto clock = [](uint64_t* seconds) {
-    __wasi_timestamp_t now;
-    if (__wasi_clock_time_get(__WASI_CLOCKID_REALTIME, 1000000, &now)) return false;
-    *seconds = now / 1000000000;
-    return true;
-  };
-  const auto random = [](uint8_t* bytes, size_t count) {
-    return __wasi_random_get(bytes, count);
-  };
-  if (!proofs::quietproof_detail::CreateQuietProofChallengeWithSources(
-          claims, options, &statement, &error, clock, random)) {
-    if (error == proofs::QuietProofChallengeError::kRandom)
-      return fail("Secure randomness unavailable", 2);
-    if (error == proofs::QuietProofChallengeError::kClock)
-      return fail("Browser clock unavailable", 3);
-    return fail("Invalid request options or claims");
-  }
-  if (!proofs::EncodeQuietProofStatement(statement, &result))
-    return fail("Request encoding failed");
-  return 0;
+  return fail("Unsupported request options", 5);
 }
 
 extern "C" uint32_t quietproof_wasm_inspect(const uint8_t* input, uint32_t size,
                                            uint32_t proof) {
   result.clear(); last_error = "";
-  const size_t maximum = proof ? proofs::kQuietProofMaxEnvelopeBytes :
+  const size_t maximum = proof ? proofs::kQuietProofSignatureMaxEnvelopeBytes :
                                 proofs::kQuietProofMaxStatementBytes;
   if (proof > 1 || !owned(input, size) || size > maximum)
     return fail("Invalid inspection buffer");

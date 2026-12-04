@@ -7,8 +7,7 @@ description: A bounded custody-attestation workflow using fresh QuietProof chall
 
 The default workflow demonstrates signature custody for disclosed native P2WPKH
 or compressed-key P2PKH outputs. A signature may be delegated for the same request;
-it does not prove private-key knowledge or exclusive control. Explicit PoKC has
-a separate key-knowledge claim. Neither is a complete proof of reserves or solvency.
+it does not prove private-key knowledge or exclusive control. Solvency also depends on liabilities and complete accounting.
 The [browser handoff](./browser-tool) and native Core-backed verifier have
 different chain-evidence and replay boundaries; choose one explicitly.
 
@@ -37,11 +36,9 @@ The custodian should inspect the canonical request before proving. If any claim,
 
 For native Core-backed verification, use a trusted fully validated node on the
 expected network, independent expected metadata/policy, resource limits and an
-owner-only atomic nonce store. Native RPC is the default; `bitcoin-cli` is only
-an explicitly selected deprecated compatibility path.
+owner-only atomic nonce store. Use native RPC for chain evidence.
 
-For default PoSC, retain your own exact expected `.qpr` independently. Explicit
-legacy PoKC also permits independently selected context. Read crypto, policy and explorer results
+Retain your own exact expected `.qpr` independently. Read crypto, policy and explorer results
 separately. The pinned explorer is trusted and its observations are non-atomic;
 the browser does not authenticate a chain snapshot or authorize acceptance.
 Device time and editable origin-local history do not provide a durable global

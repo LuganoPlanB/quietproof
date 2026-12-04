@@ -111,7 +111,7 @@ Chromium and WebKit (Firefox remains unsupported), using newly generated public
 native fixtures whose requests have not expired:
 
 ```sh
-/path/to/native-build/quietproof-browser-verifier-test /path/to/current/public-fixtures
+python3 tests/wasm/signature_fixtures.py --driver /path/to/native-build/quietproof-browser-signature-test --output /path/to/current/public-fixtures
 QUIETPROOF_WASM=/path/to/quietproof.wasm \
 QUIETPROOF_WASM_FIXTURES=/path/to/current/public-fixtures \
 node --test --test-concurrency=1 web/features/provider/verification.browser.test.mjs

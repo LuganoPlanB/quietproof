@@ -11,8 +11,6 @@ std::vector<uint8_t> Read(const std::filesystem::path& path) {
   return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
 }
 QuietProofBrowserPolicy Policy(const QuietProofStatementV1& s, const std::vector<uint8_t>& request) {
-  // Original aggregate initialization remains source compatible and selects
-  // key knowledge by default, including in a signature-enabled executable.
   return {s.network,s.verifier,s.purpose,"",s.bip322_message_hash,request,86400,0,0,60};
 }
 int main(int argc, char** argv) {
@@ -24,11 +22,8 @@ int main(int argc, char** argv) {
   std::vector<uint8_t> request; CHECK(EncodeQuietProofStatement(s,&request));
   auto p=Policy(s,request);
   CHECK(!p.allow_signature_possession);
-  QuietProofEnvelopeV1 envelope; envelope.statement=s; envelope.envelope_version=2;
-  envelope.proof_created_at=101; envelope.proof.circuit_digest.fill(1); envelope.proof.bytes={1};
   QuietProofBrowserVerification context;
-  CHECK(context.Prepare(envelope,p,102));
-  CHECK(ConsumeLegacyBrowserContext(context)); // Definition lives in another TU.
+  CHECK(!PrepareDisabledBrowserSignature(&context, {}, p, 102));
 #ifdef QUIETPROOF_TEST_BROWSER_MIXED
   QuietProofSignatureStatementV4 signature;
   static_cast<QuietProofStatementV1&>(signature)=s; signature.statement_version=4;
@@ -44,8 +39,6 @@ int main(int argc, char** argv) {
   CHECK(context.phase()==QuietProofBrowserVerification::Phase::kEmpty && context.unsupported());
   CHECK(std::string(context.error())=="signature_mode_disabled");
   CHECK(PrepareEnabledBrowserSignature(&context,proof,p,102));
-  CHECK(context.Prepare(envelope,Policy(s,{}),102)); // Old operation replaces signature binding.
-  CHECK(ConsumeLegacyBrowserContext(context));
   size_t verified=0;
   if (argc==2) {
     for (const std::string name : {"signature-p2pkh","signature-p2wpkh","signature-mixed"}) {
@@ -65,9 +58,9 @@ int main(int argc, char** argv) {
     }
     CHECK(verified==3);
   }
-  std::cout << "cross-TU legacy context, mixed capability, real proofs=" << verified << " passed\n";
+  std::cout << "cross-TU signature context, mixed capability, real proofs=" << verified << " passed\n";
 #else
   CHECK(argc==1);
-  std::cout << "cross-TU legacy context passed\n";
+  std::cout << "cross-TU signature context passed\n";
 #endif
 }

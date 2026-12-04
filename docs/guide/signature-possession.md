@@ -5,11 +5,9 @@ description: Default signature custody, stock-wallet authorisation, private rece
 
 # Native signature-possession workflow
 
-The default native PoSC workflow proves knowledge of a signature for the verifier's exact
+The native PoSC workflow proves knowledge of a signature for the verifier's exact
 request. It does not prove private-key knowledge or signing time. A private
-receipt can delegate that same request to another native prover. Use
-`--proof-mode key-knowledge` explicitly for legacy PoKC challenge/prove/verify.
-Request or proof versions never select a different mode on your behalf.
+receipt lets another native prover answer the same request.
 
 PoSC uses **v4 only**. Reissue old v3 requests and their signatures, receipts
 and proofs. Compressed P2PKH defaults to `bitcoin-message-ecdsa-v1`; P2WPKH
@@ -33,9 +31,7 @@ cmake -S . -B build-signature-offline -G Ninja -DCMAKE_BUILD_TYPE=Release \
 cmake --build build-signature-offline --parallel 2
 ```
 
-Signature support defaults ON. An intentional
-`-DQUIETPROOF_BUILD_SIGNATURE_MODE=OFF` build reports unsupported (exit66) for
-ordinary no-mode signature operations and still supports explicit PoKC. Installed CMake
+Installed CMake
 consumers request `COMPONENTS signature` and link
 `LongfellowZKQuietProof::signature`; requesting only the base component does not
 discover signing/oracle packages. The test-only libsecp256k1 oracle is not an
@@ -43,12 +39,7 @@ installed production dependency.
 
 ## Try stock Core32.1 on isolated regtest
 
-Follow [the existing disposable tutorial](./getting-started) using the verified
-Core32.1 binaries in `BITCOIN_BIN`. Its old scalar create/inspect/prove/verify
-commands use explicit `--proof-mode key-knowledge`. Keep its owned node running after verification and
-retain `core`, `DEMO`, `RPC_URL` and `MINER` in the same Bash session. Never use
-a production wallet/datadir for this example. Core32 mining needs sufficiently
-responsive local storage; it has no permission to raise application RPC bounds.
+Start the [disposable regtest node](./getting-started) and keep the same Bash session open.
 
 Create a separate disposable signing address in the tutorial's funding wallet:
 
@@ -179,71 +170,3 @@ existing cleanup block. [Measured limits](/performance#posc-signature-possession
 are host-specific observations. The original L5.3 integrated malicious
 fresh-proof/advice attacks remain user-waived, unexecuted/unqualified; local
 review is not an external audit or universal soundness theorem.
-
-## Local enable, disable and restart procedure
-
-Prepare separate fresh scalar-only and dual-mode installations. Set `RC_ROOT`
-to a new owned local directory and `SDK_PREFIX` to the qualified base SDK prefix;
-these are review artifacts, not deployment destinations:
-
-```sh
-cmake -S . -B "$RC_ROOT/build-off" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$SDK_PREFIX" -DBUILD_TESTING=OFF \
-  -DQUIETPROOF_BUILD_RPC=ON -DQUIETPROOF_BUILD_SIGNATURE_MODE=OFF \
-  -DCMAKE_INSTALL_PREFIX="$RC_ROOT/install-off"
-cmake --build "$RC_ROOT/build-off" --parallel 2
-cmake --install "$RC_ROOT/build-off"
-cmake -S . -B "$RC_ROOT/build-on" -G Ninja -DCMAKE_BUILD_TYPE=Release \
-  -DCMAKE_PREFIX_PATH="$SDK_PREFIX" -DBUILD_TESTING=OFF \
-  -DQUIETPROOF_BUILD_RPC=ON -DQUIETPROOF_BUILD_SIGNATURE_MODE=ON \
-  -DCMAKE_INSTALL_PREFIX="$RC_ROOT/install-on"
-cmake --build "$RC_ROOT/build-on" --parallel 2
-cmake --install "$RC_ROOT/build-on"
-```
-
-Omitting the option in a fresh build selects ON. Do not install OFF
-over an old ON prefix: CMake does not uninstall old ON headers. Keep installed
-base, RPC and signature consumer checks separate; an OFF package must reject a
-required signature component even if an ON prefix appears later in the search
-path. The scalar/multisignature formats and identities remain unchanged.
-
-1. Before enabling, retain the expected request and the external durable nonce
-   file independently of either installation. Protect that file with current-owner
-   owner-only permissions and keep the same bare lowercase nonce namespace.
-2. Select `install-on/bin/quietproof` explicitly for new native invocations and
-   use the default signature operations. Legacy scalar commands require
-   `--proof-mode key-knowledge`. No wallet key-export fallback is enabled.
-3. To disable, stop only your owned callers/proving processes and select
-   `install-off/bin/quietproof` for subsequent invocations. Recognised signature
-   creation/proving/acceptance requests return unsupported before wallet/proof
-   work. Explicit PoKC commands and proofs remain usable. QuietProof supplies
-   a CLI/library, not a background configuration service or reload endpoint.
-4. In an embedding application, `QuietProofSignatureVerifierConfig::modes` is
-   independently selected local verifier policy. Its
-   `allow_signature_possession` defaults false even in an enabled build; select
-   false for newly constructed verifier calls when disabling acceptance. Untrusted
-   request metadata cannot turn it on. Keep the same durable final acceptance
-   store, clock and chain-policy checks when enabling it again.
-5. Restart your owned caller with the selected OFF installation, then later ON
-   if desired. Never clear or replace the nonce file as part of switching. A
-   previously accepted signature request remains a replay after re-enabling;
-   disabling does not revoke copies of private receipts or erase acceptance
-   history. A fresh engagement needs a new independently issued request.
-
-For the static browser, use a separate fresh cross-build directory, pass
-`--no-signature-mode` to both `scripts/build_wasm.py` and
-`scripts/build_static.py`, and load that matched OFF artifact in a fresh worker.
-Check that signature support is unavailable and PoSC creation/verification
-reports unsupported without selecting legacy PoKC. Bounded public metadata inspection may remain available;
-it is not cryptographic or funds acceptance. Ordinary builds default ON;
-an explicit `--signature-mode` is also accepted. Browser replay history is local convenience and is not
-the native durable nonce store.
-
-There is no authoritative browser issuer or global acceptance backend. Cached
-old ON clients and offline receipt holders may still construct requests or
-proofs. Replacing an artifact or disabling local verifier policy is not global
-revocation; an independent service must enforce its own acceptance policy and
-replay store. Public artifacts must never include real receipts, keys, RPC
-credentials or private witness logs. Review current installed documentation,
-source archives, checksums and feature flags before any separately authorised
-publication; local qualification does not publish or deploy them.

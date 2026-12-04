@@ -42,31 +42,4 @@ the initial acceptance workflow rejects them.
 After building/selecting the reactor per the [build guide](../../../docs/wasm-build.md),
 build the site before starting an owned preview:
 
-```sh
-node --test web/features/verify/input.test.mjs
-node --test web/features/verify/results.test.mjs
-QUIETPROOF_WASM=/path/to/qualified-build/quietproof-build/quietproof.wasm npm run docs:build
-npm run docs:preview -- --host 127.0.0.1 --port 4175
-# In another terminal:
-node --test --test-concurrency=1 web/features/verify/input.browser.test.mjs
-QUIETPROOF_VERIFY_FIXTURES=/path/to/current/native/feasibility-fixtures \
-  node --test --test-concurrency=1 web/features/verify/results.browser.test.mjs
-```
-
-The browser test uses installed Playwright Chromium/WebKit and the existing
-`QUIETPROOF_WEBKIT_EXECUTABLE` launcher override when required. Set
-`QUIETPROOF_SITE_ORIGIN` for another preview origin and
-`QUIETPROOF_VERIFY_SCREENSHOTS` to retain the 390×844/1440×900, 100%/200% text
-matrix. Its native codec fixtures contain synthetic three-byte proof payloads;
-test-only timestamp refresh exercises policy preparation, never cryptographic
-validity. The separate results browser gate uses the real native-generated
-one-key proof and expected request, their recorded provenance and current
-validity window. It exercises offline, valid/invalid cryptography, independent
-policy rejection, fresh unspent/spent/reorged/unavailable observations, expiry
-after real computation, cancel and changing selections. Heavy jobs are serial.
-Each authentic state is reflowed to all viewport/text combinations for capture.
-Result captures use reduced motion, settle responsive layout, and disable
-finite animations so shared navigation transitions do not obscure the screen.
-Test-only worker clock and outbound-message gates exercise expiry/loading;
-production accepts no clock or crypto override. All held gates have owned
-cleanup. Firefox is unqualified.
+Use the signature UI and signature state browser suites to check proof import, independent request matching and explorer results.

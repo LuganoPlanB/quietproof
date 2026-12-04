@@ -6,7 +6,7 @@ For wallet selection and executed transport/proof coverage see the
 
 This is the sole supported PoSC request, receipt and proof contract. Superseded
 v3 requests/proofs and their v1 private receipts must be reissued; they are not
-converted or accepted. PoKC v1/v2 remains a separate explicit proof mode.
+converted or accepted.
 
 ## Closed procedure table
 

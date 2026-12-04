@@ -23,7 +23,7 @@ inline constexpr char kPoKSigTranscriptDomain[] = "QuietProof/signature/transcri
 using PoKSigPublicInputsV1 = std::array<Fp256k1Base::Elt, PoKSigParametersV1::kPublicInputs>;
 
 // Dedicated public proof transport: bytes are a complete QPE1/v4 envelope,
-// never a receipt or a PoKCProofV1. Every operation requires explicit allowance.
+// never a private receipt. Every operation requires explicit allowance.
 struct PoKSigProofV1 { std::vector<uint8_t> bytes; };
 struct PoKSigOptionsV1 { bool allow_signature_possession = false; };
 enum class PoKSigError {

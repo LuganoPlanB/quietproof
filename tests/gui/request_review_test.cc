@@ -42,7 +42,14 @@ proofs::QuietProofStatementV1 Fixture(int version) {
 }
 void Write(const fs::path& path, const proofs::QuietProofStatementV1& statement) {
   std::vector<uint8_t> bytes;
-  Check(proofs::EncodeQuietProofStatement(statement,&bytes),"encode review fixture");
+  proofs::QuietProofSignatureStatementV4 signature;
+  static_cast<proofs::QuietProofStatementV1&>(signature) = statement;
+  signature.statement_version = 4;
+  signature.signing_kind = proofs::QuietProofScriptKind::kP2wpkh;
+  signature.has_snapshot = false;
+  signature.snapshot = {};
+  signature.snapshot_height = 0;
+  Check(proofs::EncodeQuietProofSignatureStatement(signature,&bytes),"encode review fixture");
   std::ofstream file(path,std::ios::binary);
   file.write(reinterpret_cast<const char*>(bytes.data()),bytes.size());
   Check(bool(file),"write review fixture");
@@ -144,13 +151,6 @@ int main(int argc, char** argv) {
     statement.verifier="example.org/\xe2\x80\xae" "##Display";
     Write(directory / "directional.qpr",statement);
     statement=Fixture(2);
-    statement.purpose="bridge-authorization";
-    statement.has_bridge_binding=true;
-    statement.bridge.destination_network=proofs::QuietProofNetwork::kTestnet4;
-    statement.bridge.destination_commitment[0]=1;
-    statement.bridge.lock_id[0]=2;
-    statement.bridge.asset_id="asset.example/##Display";
-    Write(directory / "bridge.qpr",statement);
     statement=Fixture(2);
     statement.not_before=std::numeric_limits<uint64_t>::max()-1;
     statement.expires_at=std::numeric_limits<uint64_t>::max();

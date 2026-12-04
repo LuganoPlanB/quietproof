@@ -86,7 +86,7 @@ def main():
 
     environment = dict(os.environ, QUIETPROOF_WASM=str(wasm),
                        QUIETPROOF_SIGNATURE_MODE='1' if args.signature_mode else '0',
-                       QUIETPROOF_WASM_FIXTURES=str(native / 'tests/wasm-real'),
+                       QUIETPROOF_WASM_FIXTURES=str(args.evidence / 'fixtures'),
                        QUIETPROOF_NATIVE_CLI=str(native / 'quietproof'),
                        QUIETPROOF_VERIFY_FIXTURES=str(args.evidence / 'fixtures'))
     for key, folder in [('QUIETPROOF_REQUEST_SCREENSHOTS', 'request'), ('QUIETPROOF_VERIFY_SCREENSHOTS', 'verify'),
@@ -263,36 +263,27 @@ def main():
         run('native-on-build', native_build)
         offline_build = ['cmake', '--build', offline, '--parallel', '2']
         if args.mode == 'smoke':
-            offline_build += ['--target', 'quietproof-cli']
+            offline_build += ['--target', 'quietproof-cli', 'quietproof-signature-cli-fault']
         run('native-off-build', offline_build)
         native_tests = ['ctest', '--test-dir', native, '--output-on-failure', '--no-tests=error',
                         '--parallel', '1']
         if args.mode == 'smoke':
-            native_tests += ['-LE', 'proof-heavy', '-E', '^quietproof-regtest-rpc-test$']
+            native_tests += ['-LE', 'proof-heavy', '-E', '^$']
         else:
             native_tests += ['--output-junit', args.evidence / 'native-on.xml']
         run('native-on', native_tests)
         offline_tests = ['ctest', '--test-dir', offline, '--output-on-failure', '--no-tests=error', '--parallel', '1']
         if args.mode == 'smoke':
-            offline_tests += ['--timeout', '600', '-R', '^quietproof-(package-test|cli-test|cli-rpc-test|prove-feedback-test)$']
+            offline_tests += ['--timeout', '600', '-R', '^quietproof-(package-test|signature-cli-test|bip322-import-test|native-profile-routing-test)$']
         else:
             offline_tests += ['--output-junit', args.evidence / 'native-off.xml']
         run('native-off', offline_tests)
         if args.mode == 'full':
-            run('fixtures', [native / 'quietproof-browser-fixtures', args.evidence / 'fixtures'])
             if args.signature_mode:
                 for suffix, extra in [('families', []), ('largest', ['--largest-only'])]:
                     run('signature-fixtures-' + suffix, ['python3', 'tests/wasm/signature_fixtures.py',
                         '--driver', native / 'quietproof-browser-signature-test',
                         '--output', args.evidence / 'fixtures', *extra])
-            # Native suites and UI proof preparation can outlast the scalar
-            # worker fixture's one-hour request. Preserve the original suite
-            # artifacts, then produce a new honest fixture immediately before
-            # its WASM/provider consumers. Keep its original policy/lifetime;
-            # UI/resources use the separate 24-hour feasibility fixtures.
-            if old.exists():
-                shutil.copytree(old, args.evidence / 'native-suite-wasm-real')
-            run('worker-fixtures-refresh', [native / 'quietproof-browser-verifier-test', old])
         if args.mode == 'full':
             run('wasm-browser', ['npm', 'run', 'test:wasm'])
             # Use fresh native proof fixtures before the long full-web matrix.

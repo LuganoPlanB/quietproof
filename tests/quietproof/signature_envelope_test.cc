@@ -7,7 +7,7 @@
 #include <new>
 #include <stdexcept>
 #include "cli/json.hpp"
-#include "quietproof/envelope.h"
+#include "quietproof/signature_envelope.h"
 #include "quietproof/signature_challenge.h"
 #include "quietproof/verifier.h"
 #include "quietproof/browser.h"
@@ -66,16 +66,7 @@ void Unapproved(const std::vector<uint8_t>& wire, const std::vector<uint8_t>& re
   Check(!PoKSigTranscriptSeed(request,wire,UINT64_MAX,&seed,&error) && seed==before && error==expected,
       "production transcript accepted unapproved identity or changed output");
   Check(!PoKSigCircuitIdentityApproved(Metadata(request).circuit_digest),"test identity approved");
-  QuietProofEnvelopeV1 scalar; scalar.proof_created_at=17;
-  QuietProofDecodeError legacy; const char* reason=nullptr;
-  Check(!DecodeQuietProofEnvelopeWithReason(wire,&scalar,&legacy,&reason) && legacy==QuietProofDecodeError::kUnsupported &&
-      scalar.proof_created_at==17,"v4 reached scalar parser");
-  unsigned callbacks=0;
-  QuietProofVerifierConfig config; config.supports=[&](const auto&){++callbacks;return true;};
-  config.verify_proof=[&](const auto&){++callbacks;return true;};
-  config.policy.consume_nonce=[&](const auto&){++callbacks;return true;};
-  Check(VerifyQuietProof(wire,config).result==QuietProofVerifyResult::kUnsupported && callbacks==0,
-      "v4 reached scalar proof/provider/nonce callbacks");
+
 }
 void TupleMatrix(const std::vector<uint8_t>& wire, const std::vector<uint8_t>& request) {
   QuietProofSignatureStatementV4 signature;
@@ -86,14 +77,6 @@ void TupleMatrix(const std::vector<uint8_t>& wire, const std::vector<uint8_t>& r
       auto old=static_cast<QuietProofStatementV1>(signature);old.statement_version=statement_version;
       if(statement_version==1)for(auto& c:old.claims)c.script_kind=QuietProofScriptKind::kP2wpkh;
       Check(EncodeQuietProofStatement(old,&nested),"matrix old encoding");
-      for(uint8_t version:{uint8_t{1},uint8_t{2}}) {
-        QuietProofEnvelopeV1 legacy;legacy.statement=old;legacy.envelope_version=version;
-        legacy.proof_created_at=version==1?0:1800000100;
-        legacy.proof.circuit_digest.fill(1);legacy.proof.bytes={1};
-        std::vector<uint8_t> oldwire;const bool allowed=version==2 || statement_version==1;
-        Check(EncodeQuietProofEnvelope(legacy,&oldwire)==allowed,"old tuple encode changed");
-        if(allowed){QuietProofEnvelopeV1 decoded;Check(DecodeQuietProofEnvelope(oldwire,&decoded),"old allowed tuple rejected");}
-      }
     } else nested[4]=statement_version;
     auto base=wire;
     base.erase(base.begin()+9,base.begin()+9+request.size());base.insert(base.begin()+9,nested.begin(),nested.end());
@@ -247,12 +230,6 @@ void Test(const nlohmann::json& vector) {
   for(size_t size:{size_t{4},size_t{44},size_t{4096}}) {
     std::vector<uint8_t> receipt(size,0);std::copy_n("QPA1",4,receipt.begin());
     Reject(receipt,Error::kPrivateReceiptInput);
-    QuietProofVerifierConfig config;unsigned callbacks=0;
-    config.verify_proof=[&](const auto&){++callbacks;return true;};
-    const char* reason=nullptr;
-    const auto result=VerifyQuietProofWithReason(receipt,config,&reason);
-    Check(result.result==QuietProofVerifyResult::kMalformedStatement && reason &&
-        std::string(reason)=="private_receipt_input" && callbacks==0,"public receipt rejection reason/callbacks");
     std::vector<uint8_t> browser{17};Check(!QuietProofBrowserInspect(receipt,true,&browser) && browser==std::vector<uint8_t>{17},"browser receipt inspection disclosed bytes");
   }
 }

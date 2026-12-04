@@ -136,11 +136,6 @@ void Run(const nlohmann::json& fixture) {
         Reject(expected, proof, bad, QuietProofVerifyResult::kInvalidProof, "signature_request_policy_rejected");
       }
     }
-    QuietProofVerifierConfig scalar;
-    unsigned scalar_calls = 0;
-    scalar.verify_proof = [&](const auto&) { ++scalar_calls; return true; };
-    Check(VerifyQuietProof(proof, scalar).result == QuietProofVerifyResult::kUnsupported && scalar_calls == 0,
-          "untrusted metadata activated scalar API signature mode");
   }
 }
 

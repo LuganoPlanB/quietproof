@@ -88,10 +88,6 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        signature: [false, true]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -117,15 +113,12 @@ jobs:
           CC: ${{ steps.musl.outputs.CC }}
           CXX: ${{ steps.musl.outputs.CXX }}
           RELEASE_VERSION: ${{ needs.version.outputs.version }}
-          SIGNATURE_MODE: ${{ matrix.signature && 'ON' || 'OFF' }}
         run: |
-          options=()
-          if [[ "$SIGNATURE_MODE" == OFF ]]; then options+=(--no-signature-mode); fi
           python3 quietproof/scripts/build_musl_release.py --sdk-source longfellow-zk \
-            --work "$RUNNER_TEMP/musl-release" --output dist --version "$RELEASE_VERSION" --jobs 2 "${options[@]}"
+            --work "$RUNNER_TEMP/musl-release" --output dist --version "$RELEASE_VERSION" --jobs 2
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.signature && 'quietproof-linux-x86_64-musl' || 'quietproof-linux-x86_64-musl-key-knowledge' }}
+          name: quietproof-linux-x86_64-musl
           path: dist/*
           if-no-files-found: error
 

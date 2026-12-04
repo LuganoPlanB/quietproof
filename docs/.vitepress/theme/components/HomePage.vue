@@ -5,9 +5,9 @@
       <div class="planb-container planb-hero__inner">
         <div class="quietproof-hero__copy">
           <p class="planb-eyebrow">Off-chain proof of signature custody</p>
-          <h1 id="quietproof-title">Prove you control bitcoin. Keep your keys quiet.</h1>
+          <h1 id="quietproof-title">Answer a Bitcoin wallet challenge in private.</h1>
           <p class="planb-lede">
-            Answer a custody challenge for disclosed bitcoin without moving it or revealing keys.
+            Prove that you have a wallet signature for the exact request. Your bitcoin stays in place.
             Recipients can trace the coins and associate them with a known identity.
           </p>
           <div class="quietproof-actions">
@@ -31,7 +31,7 @@
     <div class="planb-container planb-main quietproof-main">
       <section class="quietproof-profile" aria-labelledby="profile-title">
         <div class="quietproof-section-heading">
-          <h2 id="profile-title">Built for deliberate attestations</h2>
+          <h2 id="profile-title">What it takes to make a proof</h2>
           <p>
             QuietProof works off-chain and produces proof envelopes measured in tens of megabytes.
             Computation can take minutes. It fits audits, qualification and preflight checks.
@@ -39,11 +39,9 @@
         </div>
 
         <p>
-          <strong>PoSC — Proof of Signature Custody</strong> is the default and proves knowledge of a valid,
-          request-bound wallet signature; its prover need not receive the spend key.
-          A signature receipt can be copied, so PoSC does not establish exclusive key control,
-          private-key knowledge or signing time.
-          <strong>PoKC — Proof of Key Control</strong> proves knowledge of the spend key and remains an explicit legacy choice.
+          A treasurer can sign a request in a hardware wallet and give the signature to a colleague.
+          The colleague can make a Proof of Signature Custody (PoSC) without the spending key.
+          The verifier learns that the signature was valid for this request.
         </p>
         <div
           class="quietproof-benchmark-table"
@@ -65,14 +63,6 @@
             </thead>
             <tbody>
               <tr>
-                <th scope="row">PoKC · scalar knowledge</th>
-                <td>28.050 s</td>
-                <td>19.526 s</td>
-                <td>187 B</td>
-                <td>44.71 MiB</td>
-                <td>2,067,522</td>
-              </tr>
-              <tr>
                 <th scope="row">PoSC · signature custody</th>
                 <td>42.163 s</td>
                 <td>32.585 s</td>
@@ -84,12 +74,12 @@
           </table>
         </div>
         <p class="quietproof-benchmark-note">
-          Means of three real rounds per relation on 2 November 2026: Linux x86-64,
+          Means of three runs on 2 November 2026: Linux x86-64,
           AMD Ryzen 7 PRO 8700GE, GCC 14.2.0, C++20 Release. One P2WPKH claim;
-          signing excluded. Each relation starts in a fresh process; verification follows
+          signing excluded. The benchmark starts in a fresh process; verification follows
           proving with warm identity state. Indicative observations, not performance requirements.
           Request sizes depend on fixture metadata; proof-file sizes include the envelope.
-          <a :href="withBase('/performance')">Ranges, raw sizes, browser comparison and historical PoKC figures</a>
+          <a :href="withBase('/performance')">See the measurements and test conditions</a>
         </p>
 
         <div class="quietproof-contract">
@@ -111,9 +101,7 @@
             <div>
               <dt>Private prover input</dt>
               <dd>
-                PoKC uses one 32-byte spend key matching the shared key hash. PoSC uses a
-                private wallet signature receipt for the exact request. Both stay local;
-                sign in your wallet, then generate the PoSC proof in your browser.
+                Sign the exact request in your wallet. Use the signature locally in your browser or give a private receipt to a trusted native prover.
               </dd>
             </div>
             <div>

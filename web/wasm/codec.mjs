@@ -43,15 +43,12 @@ export function encodeRequestOptions(options) {
     put(out);
   };
   const string = (value, maximum) => { const data = text(value, maximum); uint(data.length, 2); put(data); };
-  if (options.proofMode !== undefined && !['key-knowledge', 'signature-possession'].includes(options.proofMode))
+  if (options.proofMode !== undefined && options.proofMode !== 'signature-possession')
     throw new Error('Unsupported proof mode.');
-  const signature = options.proofMode === 'signature-possession';
-  put(encoder.encode(signature ? 'QWC3' : 'QWC1'));
-  if (signature) {
-    if (!['p2wpkh', 'p2pkh'].includes(options.signingKind)) throw new Error('Select a supported signing kind.');
-    uint(1, 1); uint(options.signatureProfile, 2); uint(options.signatureProfileVersion, 1);
-    uint(options.signingKind === 'p2wpkh' ? 0 : 1, 1);
-  }
+  put(encoder.encode('QWC3'));
+  if (!['p2wpkh', 'p2pkh'].includes(options.signingKind)) throw new Error('Select a supported signing kind.');
+  uint(1, 1); uint(options.signatureProfile, 2); uint(options.signatureProfileVersion, 1);
+  uint(options.signingKind === 'p2wpkh' ? 0 : 1, 1);
   uint(options.network === 'mainnet' ? 0 : 2, 1);
   uint(options.lifetimeSeconds, 8);
   string(options.verifier, 256);
@@ -85,7 +82,7 @@ export function decodeInspection(buffer, profiles) {
   if (decoder.decode(take(4)) !== 'QPS1') throw new Error('Invalid statement format.');
   const statementVersion = number(1), networkId = number(1);
   if (networkId > 4) throw new Error('Unsupported statement network.');
-  let proofMode = 'key-knowledge', signingKind = null, signatureProfile = null, signatureProfileVersion = null, descriptor;
+  let signingKind = null, signatureProfile = null, signatureProfileVersion = null, descriptor;
   if (statementVersion === 3) throw new Error('Unsupported PoSC v3. Issue a fresh v4 request, signature, receipt and proof.');
   if (statementVersion === 4) {
     if (number(1) !== 1) throw new Error('Unsupported signature mode.');
@@ -93,12 +90,12 @@ export function decodeInspection(buffer, profiles) {
     signatureProfileVersion = number(1);
     const kind = number(1);
     if (kind > 1) throw new Error('Unsupported signature signing kind.');
-    proofMode = 'signature-possession'; signingKind = kind === 0 ? 'p2wpkh' : 'p2pkh';
+    signingKind = kind === 0 ? 'p2wpkh' : 'p2pkh';
     if (profiles) {
       descriptor = profiles.find(p => p.id === signatureProfile && p.version === signatureProfileVersion && p.kinds.includes(signingKind));
       if (!descriptor) throw new Error('Unsupported signing profile, version or kind.');
     }
-  } else if (![1, 2].includes(statementVersion)) throw new Error('Unsupported statement version.');
+  } else throw new Error('Unsupported statement version.');
   const verifier = string(), purpose = string();
   const nonce = hexify(take(32)), messageHash = hexify(take(32));
   const notBefore = uint(8).toString(), expiresAt = uint(8).toString();
@@ -114,13 +111,13 @@ export function decodeInspection(buffer, profiles) {
   if (count < 1 || count > 16) throw new Error('Invalid claim count.');
   for (let i = 0; i < count; i++) {
     const txid = hexify(take(32)), vout = number(4), amountSats = uint(8).toString();
-    const kind = statementVersion >= 2 ? number(1) : 0;
+    const kind = number(1);
     if (kind > 1) throw new Error('Unsupported claim script kind.');
     claims.push({ txid, vout, amountSats, scriptKind: kind === 0 ? 'p2wpkh' : 'p2pkh', program: hexify(take(20)) });
   }
   if (offset !== bytes.length) throw new Error('Trailing inspection bytes.');
   return { verified: false, envelopeVersion, proofCreatedAt: envelopeVersion >= 2 ? proofCreatedAt : null,
-    proofMode, signatureProfile, signatureProfileVersion, signingKind,
+    proofMode: 'signature-possession', signatureProfile, signatureProfileVersion, signingKind,
     signatureProfileName: descriptor?.name ?? null, signatureProfileLabel: descriptor?.label ?? null,
     signingInstructions: descriptor?.instructions[signingKind] ?? null,
     circuitDigest, circuitVersion, rate, queries, proofBytes, statementVersion,
@@ -172,27 +169,17 @@ class Writer {
 }
 export function encodePolicy(policy) {
   if (!policy || typeof policy !== 'object') throw new Error('Independent expected policy is required.');
-  if (policy.proofMode !== undefined && !['key-knowledge', 'signature-possession'].includes(policy.proofMode))
+  if (policy.proofMode !== undefined && policy.proofMode !== 'signature-possession')
     throw new Error('Unsupported proof mode.');
-  const signature = policy.proofMode === 'signature-possession';
-  const w = new Writer(); w.put(encoder.encode(signature ? 'QWP2' : 'QWP1'));
-  if (signature) w.uint(1, 1);
-  const exact = policy.expectedRequest instanceof ArrayBuffer;
-  if (policy.expectedRequest !== undefined && !exact) throw new Error('Expected request must be binary.');
-  if (signature && !exact) throw new Error('Independently retained signature request is required.');
-  w.uint(exact ? 0 : 1, 1);
+  if (!(policy.expectedRequest instanceof ArrayBuffer)) throw new Error('Independently retained signature request is required.');
+  const w = new Writer(); w.put(encoder.encode('QWP2'));
+  w.uint(1, 1); w.uint(0, 1);
   w.uint(policy.maxLifetimeSeconds, 8); w.uint(policy.minConfirmations, 8);
   w.uint(policy.minimumTotalSats, 8); w.uint(policy.maxObservationAgeSeconds, 8);
   w.text(policy.provider, 256);
-  if (exact) {
-    if (!policy.expectedRequest.byteLength || policy.expectedRequest.byteLength > 4096)
-      throw new Error('Invalid expected request.');
-    w.uint(policy.expectedRequest.byteLength, 4); w.put(new Uint8Array(policy.expectedRequest));
-  } else {
-    if (!['mainnet', 'signet'].includes(policy.network)) throw new Error('Independent expected network is required.');
-    w.uint(policy.network === 'mainnet' ? 0 : 2, 1);
-    w.text(policy.verifier, 256); w.text(policy.purpose, 64); w.text(policy.message, 4096);
-  }
+  if (!policy.expectedRequest.byteLength || policy.expectedRequest.byteLength > 4096)
+    throw new Error('Invalid expected request.');
+  w.uint(policy.expectedRequest.byteLength, 4); w.put(new Uint8Array(policy.expectedRequest));
   return w.finish();
 }
 export function encodeEvidence(evidence) {

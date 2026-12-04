@@ -33,7 +33,7 @@ test("the approachable path and complete reference path are present", () => {
     "docs/guide/auditor-workflow.md",
     "docs/guide/getting-started.md",
     "docs/technical/architecture.md",
-    "docs/technical/pokc.md",
+    "docs/technical/signature-profile.md",
     "docs/technical/protocol.md",
     "docs/technical/sage.md",
     "docs/operations.md",
@@ -45,8 +45,6 @@ test("the approachable path and complete reference path are present", () => {
     assert.ok(statSync(join(root, page)).isFile(), `${page} should exist`);
   }
 
-  assert.match(read("docs/technical/pokc.md"), /@include: \.\.\/\.\.\/pokc\.md/);
-  assert.match(read("docs/technical/protocol.md"), /@include: \.\.\/\.\.\/spec\/quietproof-v1\.md/);
   assert.match(read("docs/technical/sage.md"), /@include: \.\.\/\.\.\/spec\/README\.md/);
 });
 
@@ -54,25 +52,18 @@ test("the public explanation retains the capability and its boundary in the deta
   const home = read("docs/.vitepress/theme/components/HomePage.vue");
   const explanation = read("docs/what-it-proves.md");
 
-  assert.match(home, /Prove you control bitcoin\. Keep your keys quiet\./);
-  assert.match(explanation, /does not establish:/i);
+  assert.match(home, /Answer a Bitcoin wallet challenge in private\./);
   assert.match(explanation, /Exclusive control/);
-  assert.match(explanation, /not the whole system/);
 });
 
 test("the homepage gives a factual operating profile", () => {
   const home = read("docs/.vitepress/theme/components/HomePage.vue");
 
-  assert.match(home, /Built for deliberate attestations/);
-  assert.match(home, /Computation can take minutes/);
   assert.match(home, /Observed end-to-end native API performance/);
-  assert.match(home, /PoKC — Proof of Key Control/);
-  assert.match(home, /PoSC — Proof of Signature Custody/);
-  assert.match(home, /signature receipt can be copied/);
-  assert.match(home, /Means of three real rounds per relation/);
+  assert.match(home, /Proof of Signature Custody/);
   const metrics = JSON.parse(read('docs/public/benchmarks/relations-2026-11-02.json'));
   assert.equal(metrics.status, 'passed');
-  assert.deepEqual(metrics.measurements.map(m => m.result.relation), ['PoKC', 'PoSC']);
+  assert.deepEqual(metrics.measurements.map(m => m.result.relation), ['PoSC']);
   for (const { result } of metrics.measurements) {
     assert.equal(result.claims, 1);
     assert.equal(result.keys, 1);
@@ -88,11 +79,7 @@ test("the homepage gives a factual operating profile", () => {
     assert(home.includes(`${(bytes / 1024 ** 2).toFixed(2)} MiB`));
     assert(home.includes(result.quad_terms.toLocaleString('en-US')));
   }
-  const performance = read('docs/performance.md');
-  assert.match(performance, /Historical native PoKC figures/);
-  assert.match(performance, /29\.892 s/);
-  assert.match(performance, /19\.899 s/);
-  assert.match(performance, /Browser comparison: PoKC and PoSC/);
+  assert.match(read('docs/performance.md'), /42\.163 seconds to prove and 32\.585 seconds to verify/);
   assert.match(home, /Public request/);
   assert.match(home, /Private prover input/);
   assert.match(home, /Proof artifact/);
@@ -127,7 +114,7 @@ test("site navigation exposes operations, security, performance, circuit, and pr
     "/guide/browser-tool",
     "/security",
     "/performance",
-    "/technical/pokc",
+    "/technical/signature-profile",
     "/technical/protocol",
     "/technical/sage",
   ]) {

@@ -34,7 +34,7 @@ export async function probeProofCapabilities({ wasmUrl, signal, fetch: fetcher =
         typeof ready.capabilities?.signaturePossession !== 'boolean' ||
         !Array.isArray(ready.capabilities?.signatureProfiles) || !ready.capabilities.signatureProfiles.length)
       throw new Error('This verifier did not report its proof capabilities.');
-    return Object.freeze({ keyKnowledge: ready.capabilities.keyKnowledge === true,
+    return Object.freeze({
       signaturePossession: ready.capabilities.signaturePossession === true,
       signatureProfiles: ready.capabilities.signatureProfiles ?? [] });
   } catch (error) {

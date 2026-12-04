@@ -8,10 +8,7 @@ export function claimDetails(metadata) {
     meaning: 'Knowledge of a signature authorizing the exact retained request. This does not prove knowledge of the private key. The signature can be delegated for that same request; proof creation time does not establish signing time.',
     disclosure: 'The native prover receives the signature and public key as private witness. The verifier receives the public .qpf proof and .qpr request. Keep .qpa authorization receipts private and outside this page.',
   };
-  return { label: 'Private-key knowledge',
-    meaning: 'Knowledge of the private scalar for the disclosed key fingerprint. Key access may be shared or temporary.',
-    disclosure: 'Private keys stay in native proving tools. The verifier receives the public proof and request.',
-  };
+  return { label: 'Unsupported proof format', meaning: 'No signature-custody claim was verified.', disclosure: '' };
 }
 
 export function fundsEvidenceLabel(result) {
@@ -33,7 +30,7 @@ export function publicResultReport(result) {
     fundsEvidence: { label: fundsEvidenceLabel(result), provider: result.fundsEvidence?.provider ?? null,
       qualifiedAtCheck: result.cryptography === 'valid' && result.policy === 'matched' && result.fundsEvidence?.qualifiedAtCheck === true,
       trust: 'trusted_explorer_non_atomic', validatedNode: false },
-    claim: metadata ? { proofMode: metadata.proofMode ?? 'key-knowledge',
+    claim: metadata ? { proofMode: metadata.proofMode,
       signatureProfile: metadata.signatureProfile ?? null, signatureProfileVersion: metadata.signatureProfileVersion ?? null,
       signatureProfileName: metadata.signatureProfileName ?? null, statementVersion: metadata.statementVersion ?? null,
       signingKind: metadata.signingKind ?? null,

@@ -13,13 +13,13 @@ function persistence(initial) {
 function harness(store = persistence(), extra = {}) {
   return { store, history: setupHistory({ store, crypto: webcrypto, channelFactory: () => null, events: {}, now: () => 123, ...extra }) };
 }
-const template = readFileSync(new URL('../../../tests/wasm/fixtures/0.qpr', import.meta.url));
+const template = readFileSync(new URL('../../../tests/wasm/fixtures/signature-p2wpkh.qpr', import.meta.url));
 const decode = bytes => {
   const encoded = new Uint8Array(61 + bytes.byteLength); encoded.set(new TextEncoder().encode('QWI1'));
   encoded.set(new Uint8Array(bytes), 61); return decodeInspection(encoded.buffer);
 };
 const bytes = n => {
-  const result = Uint8Array.from(template);let offset = 6;
+  const result = Uint8Array.from(template);let offset = 11;
   for (let i=0;i<2;i++) offset += 2 + result[offset] * 256 + result[offset+1];
   result.fill(0,offset,offset+32);result[offset+31]=n;return result.buffer;
 };
@@ -64,7 +64,7 @@ test('public request bytes supply stored metadata and arbitrary witness fields a
   assert.equal(await history.saveRequest(bytes(1),{...metadata(1),receipt:'private marker',signature:'private marker'},token),true);
   await history.recordCheck({...metadata(1),witness:'private marker'},outcome,token);
   assert(!JSON.stringify(store.raw()).includes('private marker'));
-  assert.equal(store.raw().requests[0].proofMode,'key-knowledge');
+  assert.equal(store.raw().requests[0].proofMode,'signature-possession');
   assert.equal(store.raw().checks[0].fundsQualifiedAtCheck,false);history.dispose();
 });
 test('contradictory claimed metadata cannot label another retained public request', async () => {
@@ -150,4 +150,18 @@ test('ticket refresh detects a missed cross-tab deletion before pending work can
   assert.equal(a.snapshot().requests.length, 0);
   await a.ticket(); assert.equal(events.at(-1), 'entries');
   a.dispose(); b.dispose();
+});
+
+test('mixed history keeps current requests available after the upgrade', async () => {
+  const { history, store } = harness();
+  await history.enable(true);
+  await history.saveRequest(bytes(1), metadata(1), await history.ticket());
+  const current = store.raw().requests[0];
+  const old = readFileSync(new URL('../../../tests/wasm/fixtures/0.qpr', import.meta.url));
+  store.raw().requests.unshift({ ...current, bytes: Uint8Array.from(old).buffer, proofMode: 'key-knowledge' });
+  const next = harness(store).history;
+  await next.refresh();
+  assert.equal(next.snapshot().requests.length, 1);
+  assert.deepEqual(next.snapshot().requests[0].bytes, current.bytes);
+  history.dispose(); next.dispose();
 });

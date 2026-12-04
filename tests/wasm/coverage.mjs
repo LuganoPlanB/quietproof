@@ -1,8 +1,6 @@
 // Coverage accounting only; cryptographic verification remains in the worker.
 export const REQUIRED_ENGINES = Object.freeze(['chromium', 'webkit']);
-export const REQUIRED_KEYS = Object.freeze(['one-key']);
-export const SIGNATURE_KEYS = Object.freeze(['signature-p2pkh', 'signature-p2wpkh', 'signature-mixed', 'signature-max16']);
-export const requiredKeys = signatureMode => signatureMode ? [...REQUIRED_KEYS, ...SIGNATURE_KEYS] : [...REQUIRED_KEYS];
+export const REQUIRED_KEYS = Object.freeze(['signature-p2pkh', 'signature-p2wpkh', 'signature-mixed', 'signature-max16']);
 export const DIAGNOSTIC_ENGINES = Object.freeze(['firefox']);
 
 export function parseSelection(value, defaults, allowed, label) {
@@ -15,7 +13,7 @@ export function parseSelection(value, defaults, allowed, label) {
 
 export function assessCoverage(report) {
   const failures = [];
-  const required = requiredKeys(report.signatureMode === true);
+  const required = REQUIRED_KEYS;
   if (report.completeness !== 'complete') failures.push('Report capture is incomplete.');
   const engines = Array.isArray(report.engines) ? report.engines : [];
   const names = engines.map(engine => engine.name);
@@ -32,7 +30,7 @@ export function assessCoverage(report) {
     if (checks.length !== required.length || new Set(keys).size !== keys.length ||
         required.some(key => !keys.includes(key)) || checks.some(check => check.status !== 'passed'))
       failures.push(`Required ${name} proof-family coverage is incomplete, duplicated or failed.`);
-    if (report.signatureMode && !checks.some(check => check.key === 'signature-max16' &&
+    if (!checks.some(check => check.key === 'signature-max16' &&
         check.claimCount === 16 && check.resourceDepth === 'full' && check.status === 'passed'))
       failures.push(`Required ${name} maximum-16-claim resource coverage is missing.`);
   }

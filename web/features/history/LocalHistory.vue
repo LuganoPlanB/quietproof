@@ -52,14 +52,14 @@ defineExpose({ ticket: () => history?.ticket() ?? Promise.resolve(null), saveReq
     <button type="button" :disabled="!ready || pending" @click="clear">Clear history and turn off</button>
     <ul v-if="state.requests.length">
       <li v-for="row in state.requests" :key="row.id">
-        <strong>{{ row.verifier }} · {{ row.network }}</strong><br>{{ row.proofMode === 'signature-possession' ? 'Signature possession' : 'Private-key knowledge' }} · public request<br>Nonce {{ row.nonce }}<br>Expiry {{ row.expiresAt }} (Unix seconds; device-clock policy)
+        <strong>{{ row.verifier }} · {{ row.network }}</strong><br>Signature possession · public request<br>Nonce {{ row.nonce }}<br>Expiry {{ row.expiresAt }} (Unix seconds; device-clock policy)
         <button v-if="props.selectable" type="button" @click="choose(row)">Use saved request as explicit expectation</button>
         <button type="button" @click="remove('requests', row.id)">Delete saved request {{ row.nonce.slice(0, 8) }}</button>
       </li>
     </ul>
     <ul v-if="state.checks.length">
       <li v-for="row in state.checks" :key="row.id">
-        Local check · {{ row.network }} · {{ row.proofMode === 'signature-possession' ? 'Signature possession' : row.proofMode === 'key-knowledge' ? 'Private-key knowledge' : 'Proof mode not recorded' }} · {{ { unavailable: 'Chain observations unavailable', reported_unspent: 'Explorer reported unspent', reported_spent: 'Explorer reported spent', inconclusive: 'Explorer observations inconclusive' }[row.explorer] }}<br>{{ row.fundsQualifiedAtCheck ? 'Provider-qualified only at the recorded check time.' : 'No provider-qualified funds evidence recorded.' }} This editable marker is not current chain status or replay authority.<br>Request fingerprint {{ row.hash }}<br>Device time {{ row.time }} (Unix seconds)
+        Local check · {{ row.network }} · {{ row.proofMode === 'signature-possession' ? 'Signature possession' : row.proofMode ? 'Retired proof format' : 'Proof mode not recorded' }} · {{ { unavailable: 'Chain observations unavailable', reported_unspent: 'Explorer reported unspent', reported_spent: 'Explorer reported spent', inconclusive: 'Explorer observations inconclusive' }[row.explorer] }}<br>{{ row.fundsQualifiedAtCheck ? 'Provider-qualified only at the recorded check time.' : 'No provider-qualified funds evidence recorded.' }} This editable marker is not current chain status or replay authority.<br>Request fingerprint {{ row.hash }}<br>Device time {{ row.time }} (Unix seconds)
         <button type="button" @click="remove('checks', row.id)">Delete check marker</button>
       </li>
     </ul>

@@ -46,11 +46,9 @@ class ProbeHandler(BaseHTTPRequestHandler):
             params = body['params']
             with server.condition:
                 server.calls.append((method, self.path, params))
-            allowed = {'getnetworkinfo', 'getblockchaininfo', 'help', 'listwallets',
+            allowed = {'getnetworkinfo', 'getblockchaininfo', 'listwallets',
                        'validateaddress', 'getwalletinfo', 'getaddressinfo'}
             assert method in allowed, 'secret or unexpected RPC method'
-            if method == 'help':
-                assert params == ['exportaddresskey'], 'unexpected help target'
             scenario = server.scenario
             if scenario in ('async', 'shutdown') and method == 'getnetworkinfo':
                 server.entered.set()
@@ -75,12 +73,6 @@ class ProbeHandler(BaseHTTPRequestHandler):
                           'initialblockdownload': scenario == 'syncing'}
                 if scenario == 'malformed-chain':
                     result['initialblockdownload'] = 'not-a-boolean'
-            elif method == 'help':
-                result = 'help: unknown command: exportaddresskey' if scenario == 'unsupported' else 'exportaddresskey "address"\nSynthetic nonsecret help'
-                if scenario == 'malformed-help':
-                    result = {}
-                if scenario == 'unsupported-rpc':
-                    error = {'code': -32601, 'message': 'server-private-diagnostic'}
             elif method == 'listwallets':
                 result = ['primary']
                 if scenario in ('multiple', 'selected', 'missing-selection'):
@@ -143,7 +135,7 @@ def main():
                  'multiple', 'selected', 'missing-selection', 'watch-only', 'disabled-keys',
                  'not-mine', 'unsupported', 'unsupported-rpc', 'wrong-script', 'empty-wallet',
                  'p2pkh', 'no-request', 'unsupported-request', 'no-wallets', 'budget', 'invalid-budget',
-                 'malformed-help', 'malformed-wallet-info', 'malformed-address',
+                 'malformed-wallet-info', 'malformed-address',
                  'wallet-script-mismatch', 'legacy-wallet', 'external-signer', 'async', 'shutdown')
     assertions = 0
     with tempfile.TemporaryDirectory(prefix='quietproof-probe-') as directory:

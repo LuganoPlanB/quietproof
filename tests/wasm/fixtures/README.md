@@ -1,9 +1,6 @@
 # Native codec golden bytes
 
-These public, synthetic claims use no private key. `0` is v1 P2WPKH with
-one distinct program; `1` is v2 P2PKH; `2` is mixed v2. All use one key hash. The `.options` files use the browser's QWC1 options transport;
-`.qpr` files are native canonical requests with nonce bytes `07` and creation
-second `1700000000`. The production worker cannot select these sources.
+The numbered files are retired wire formats kept as rejection fixtures. The browser must refuse them even when their metadata is well formed.
 
 The tiny `.qpf` files exercise **metadata parsing only**. Their three payload
 bytes are not cryptographic proofs. Inspection must always return

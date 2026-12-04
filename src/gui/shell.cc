@@ -93,41 +93,13 @@ void DrawNodeProbe(nk_context* context, ShellState& state, float width, float ac
   if (!state.node_probe.result) return;
   const auto& result = *state.node_probe.result;
   const auto& probe = result.probe;
-  Paragraph(context,state.signature_mode ? "Node observations are informational. PoSC receipt proving uses no wallet RPC; accepting current funds is a separate verifier operation." : result.Message().c_str(),width);
+  Paragraph(context,"Node observations are informational. PoSC receipt proving uses no wallet RPC; accepting current funds is a separate verifier operation.",width);
   ReviewText(context,std::string("Authentication: ")+(probe.authenticated ? "accepted" :
       result.error.code == proofs::BitcoinRpcErrorCode::kAuthentication ? "rejected; check node cookie" : "not established"),width);
   if (probe.version) ReviewText(context,"Node version: "+std::to_string(*probe.version),width);
   if (probe.chain) ReviewText(context,"Node chain: "+*probe.chain+
       (probe.network_matches == true ? " (matches)" : " (wrong network)"),width);
   if (probe.syncing) ReviewText(context,std::string("Sync: ")+(*probe.syncing ? "initial block download" : "initial block download complete"),width);
-  if (state.signature_mode) return;
-  if (probe.export_address_key) ReviewText(context,std::string("Key export capability: ")+
-      (*probe.export_address_key ? "exportaddresskey advertised" : "unsupported; Core proving deferred"),width);
-  if (probe.wallets_listed) ReviewText(context,"Loaded wallets: "+std::to_string(probe.wallets.size()),width);
-  std::optional<std::string> selection;
-  for (size_t i=0; i<probe.wallets.size(); ++i) {
-    const auto& wallet = probe.wallets[i];
-    ReviewText(context,"Wallet "+std::to_string(i+1)+": "+
-        (wallet.name.empty() ? "(default unnamed wallet)" : RequestDisplayText(wallet.name)),width);
-    ReviewText(context,wallet.private_keys_enabled == false ? "Private keys disabled / watch-only" :
-        wallet.private_keys_enabled == true ? "Private keys enabled" : "Wallet capability not checked",width);
-    if (wallet.descriptor_wallet) ReviewText(context,*wallet.descriptor_wallet ?
-        "Descriptor wallet supported" : "Legacy wallet unsupported by Roots export",width);
-    if (wallet.external_signer == true) ReviewText(context,"External-signer wallet unsupported by Roots export",width);
-    if (wallet.request_matches) ReviewText(context,*wallet.request_matches ? "Request address and script match" : "Request address/script is ineligible for local export",width);
-    if (result.selected_wallet && *result.selected_wallet == wallet.name) ReviewText(context,"Selected wallet",width);
-    else if (result.Eligible(wallet)) {
-      nk_layout_row_dynamic(context,action_height,1);
-      const auto label = "Select wallet "+std::to_string(i+1);
-      if (Button(context,state,285+static_cast<int>(i),label.c_str())) selection = wallet.name;
-    }
-  }
-  if (selection) {
-    state.CancelWalletInput();
-    state.node_probe.Invalidate();
-    state.node_selection.swap(selection);
-    state.test_node = true;
-  }
 }
 
 void DrawNodeSettings(nk_context* context, ShellState& state, float width, float action_height) {
@@ -183,14 +155,14 @@ void DrawNodeSettings(nk_context* context, ShellState& state, float width, float
     if (state.node_settings.fields != previous) state.InvalidateNodeProbe();
   }
   if (!state.node_settings_status.empty()) Paragraph(context,state.node_settings_status.c_str(),width);
-  Paragraph(context,"Connection success does not establish proof readiness. Wallet passwords belong in the private unlock dialog after explicit approval.",width);
+  Paragraph(context,"You can prove with a private signature receipt while the node is disconnected.",width);
 }
 
 void DrawRequestReview(nk_context* context, ShellState& state, float width, float action_height) {
   const auto& request = *state.request.loaded;
   const auto& statement = request.signature ? static_cast<const proofs::QuietProofStatementV1&>(*request.signature) : request.statement;
   const auto review = InspectRequest(request);
-  ReviewText(context,request.signature ? "Requested relation: signature custody (PoSC)" : "Requested relation: private-key knowledge (PoKC)",width);
+  ReviewText(context,"Requested relation: signature custody (PoSC)",width);
   ReviewText(context,"Network: "+review.network,width);
   if (request.signature) {
     ReviewField(context,"Signing procedure",review.signing_profile_label,width);
@@ -252,54 +224,6 @@ void DrawRequestReview(nk_context* context, ShellState& state, float width, floa
 }
 }  // namespace
 
-namespace {
-bool WalletReady(const ShellState& state) {
-  return !state.signature_mode && state.request.loaded && !state.request.loaded->signature && RequestWindowAt(*state.request.loaded,state.now) == RequestWindow::Valid &&
-    state.node_probe.result && state.node_probe.result->selected_wallet &&
-    state.node_probe.result->complete && state.node_probe.result->probe.syncing == false &&
-    !state.node_busy && !state.wallet_busy && !state.save_busy && !state.completed_proof;
-}
-void DrawWalletDialog(nk_context* context, ShellState& state, int width, int height,
-                      nk_user_font* body, nk_user_font* heading) {
-  const auto p = BrandPalette(state.preferences.dark);
-  const float action = body->height+22;
-  if (nk_begin(context,"Private wallet input",nk_rect(0,0,width,height),NK_WINDOW_NO_SCROLLBAR)) {
-    nk_edit_unfocus(context);
-    Heading(context,"Unlock selected wallet",heading,body);
-    nk_layout_row_dynamic(context,std::max(120.0f,height-action*4-heading->height-90),1);
-    if (nk_group_scrolled_begin(context,&state.wallet_scroll,"Unlock information",NK_WINDOW_BORDER)) {
-      const float available = nk_window_get_content_region_size(context).x;
-      const auto wallet = state.wallet_job && state.wallet_job->wallet ? *state.wallet_job->wallet : "";
-      ReviewField(context,"Selected RPC wallet",wallet.empty() ? "Default unnamed wallet" : RequestDisplayText(wallet),available);
-      Paragraph(context,"Wallet password only. RPC cookie authentication is separate.",available);
-      Paragraph(context,"One 15-second unlock, then relock. Other wallet clients can change this timer.",available);
-      Paragraph(context,"Typing only, up to 1024 UTF-8 bytes. Paste, copy, cut and undo are disabled. Backspace removes a character; Delete clears.",available);
-      if (!state.wallet_status.empty()) Paragraph(context,state.wallet_status.c_str(),available);
-      nk_group_scrolled_end(context);
-    }
-    nk_layout_row_dynamic(context,body->height+10,1);
-    nk_label(context,"Wallet password",NK_TEXT_LEFT);
-    nk_layout_row_dynamic(context,action,1);
-    // Nuklear sees only a mask. No nk_edit buffer or undo storage ever holds
-    // the input. Appending/backspace happens directly from intercepted SDL.
-    const std::string mask = state.wallet_input->Size() ? std::string(std::min<size_t>(24,state.wallet_input->Size()),'*') : "Type password here";
-    state.focus = 0;
-    if (Button(context,state,301,mask.c_str(),state.wallet_focus == 0)) state.wallet_focus = 0;
-    nk_layout_row_dynamic(context,action,2);
-    if (Button(context,state,302,"Unlock once",state.wallet_focus == 1) && state.wallet_input->Size()) {
-      state.wallet_prompt = false; state.private_input_guard = true; state.submit_wallet = true;
-    }
-    if (Button(context,state,303,"Cancel",state.wallet_focus == 2)) {
-      state.CancelWalletInput(); state.wallet_status = "Wallet access canceled. Password cleared.";
-    }
-    nk_layout_row_dynamic(context,body->height+8,1);
-    nk_label_colored(context,"LOCAL  /  PRIVATE",NK_TEXT_LEFT,p.soft_text);
-  }
-  nk_end(context);
-  state.activate = 0;
-}
-}
-
 void ShellState::OpenRequest(const std::filesystem::path& path) {
   InvalidateNodeProbe();
   request.Open(path);
@@ -342,13 +266,12 @@ void HandleShellKey(ShellState& state, const SDL_KeyboardEvent& key) {
       std::vector<int>{1,2,3,4,5,6,7,8,9,314,11} : std::vector<int>{1,2,3,4,10};
     if (state.view == View::Request) {
       order = {1,2,3,4,310,311,12,13};
-      if (state.signature_mode && state.request.loaded && state.request.loaded->signature) { order.push_back(312); order.push_back(313); }
+      if (state.request.loaded && state.request.loaded->signature) { order.push_back(312); order.push_back(313); }
       if (state.chooser.open) {
         order.push_back(14);
         order.push_back(15);
         for (size_t i = 0; i < state.chooser.entries.size(); ++i) order.push_back(16 + static_cast<int>(i));
       } else {
-        if (WalletReady(state)) order.push_back(304);
         if (state.wallet_busy) order.push_back(305);
         if (state.request.loaded) order.push_back(272);
         order.push_back(10);
@@ -402,7 +325,6 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
                nk_user_font* body, nk_user_font* heading) {
   ApplyTheme(context, state.preferences.dark);
   nk_style_set_font(context, body);
-  if (state.wallet_prompt) { DrawWalletDialog(context,state,width,height,body,heading); return; }
   const auto p = BrandPalette(state.preferences.dark);
   const float action_height = body->height + 20;
   const float header_height = heading->height + 12;
@@ -421,7 +343,7 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
       ChangeView(state, state.view == View::Settings ? View::Request : View::Settings);
     }
     nk_layout_row_dynamic(context, subtitle_height, 1);
-    nk_label_colored(context, state.signature_mode ? "Proof of signature custody" : "Legacy PoKC", NK_TEXT_LEFT, p.soft_text);
+    nk_label_colored(context, "Proof of signature custody", NK_TEXT_LEFT, p.soft_text);
     nk_layout_row_dynamic(context, action_height, 3);
     if (Button(context,state,2,body->height > 25 && width < 600 ? "Input" : "Request",state.view == View::Request)) ChangeView(state,View::Request);
     if (Button(context,state,3,"Node",state.view == View::Node)) ChangeView(state,View::Node);
@@ -462,17 +384,6 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
         const auto index=static_cast<int>(state.view);
         Heading(context,state.view == View::Request && state.chooser.open ? "Choose a file" : titles[index],heading,body);
         if (state.view == View::Request) {
-          nk_layout_row_dynamic(context,action_height,1);
-          if (Button(context,state,310,"PoSC (default)",state.signature_mode) && !state.signature_mode) {
-            state.InvalidateNodeProbe(); state.signature_mode = true;
-          }
-          nk_layout_row_dynamic(context,action_height,1);
-          if (Button(context,state,311,"PoKC (legacy)",!state.signature_mode) && state.signature_mode) {
-            state.InvalidateNodeProbe(); state.signature_mode = false;
-          }
-          if (state.request.loaded && bool(state.request.loaded->signature) != state.signature_mode)
-            Paragraph(context,"Request mode differs from your selection. Choose its matching proof mode explicitly; loading a file never switches modes.",content_width);
-          if (state.signature_mode) {
             Paragraph(context,"PoSC proves custody of a request-bound signature, which may be delegated. It does not prove private-key knowledge or exclusive funds control. Keep private .qpa receipts in native tools.",content_width);
             if (!proofs::kQuietProofSignatureModeEnabled)
               Paragraph(context,"Signature custody is unsupported in this build. No private-key fallback is performed.",content_width);
@@ -500,13 +411,7 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
                 if (Button(context,state,313,"Prove with receipt")) state.prove_signature = true;
               }
             }
-          } else Paragraph(context,"Explicit legacy PoKC proves private-key knowledge. It can obtain one selected Roots wallet key after your approval.",content_width);
           if (!state.wallet_warning.empty()) Paragraph(context,state.wallet_warning.c_str(),content_width);
-          if (WalletReady(state)) {
-            nk_layout_row_dynamic(context,action_height,1);
-            if (Button(context,state,304,"Approve key proof")) state.prove_wallet = true;
-            Paragraph(context,"Approval permits this request's matching key and local proof generation. Nothing is uploaded.",content_width);
-          }
           if (state.wallet_busy) {
             const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
                 std::chrono::steady_clock::now()-state.proof_started).count();
@@ -602,8 +507,8 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
         if (state.details) {
           const char* guide[] = {
             "1. Review the request. Check its network, verifier, purpose and expiry. Only approve a statement you understand.",
-            state.signature_mode ? "2. Obtain a private receipt. Use native signing-material/import-signature or authorize for the exact reviewed request. Never upload private .qpa files to the browser." : "2. Connect your node. Explicit legacy PoKC requires a matching Roots wallet key. A connection alone does not establish proof readiness.",
-            state.signature_mode ? "3. Choose the owner-only private receipt and approve Prove with receipt. This workflow never unlocks a wallet or exports a key." : "3. Approve key proof. Review the request before permitting key access. Wallet passwords belong only in the private unlock dialog.",
+            "2. Obtain a private receipt. Use native signing-material/import-signature or authorize for the exact reviewed request. Never upload private .qpa files to the browser.",
+            "3. Choose the owner-only private receipt and approve Prove with receipt. This workflow never unlocks a wallet or exports a key.",
             "4. Save your proof. Keep a complete proof file for your verifier. Saving a proof does not publish it or upload it to a service.",
             "A proof attests to its reviewed statement. It does not grant permission to spend coins or replace a verifier's current-chain checks."};
           for (const char* text:guide) Paragraph(context,text,content_width);
@@ -630,7 +535,7 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
       nk_label_wrap(context,state.preference_status.empty() ? "Theme and text size only. No wallet access." : state.preference_status.c_str());
     } else {
       const char* statuses[] = {state.request.error != RequestError::None ? "Request rejected. Recovery details above." :
-                                state.request.loaded ? (bool(state.request.loaded->signature) != state.signature_mode ? "Choose matching proof mode." : RequestWindowMessage(RequestWindowAt(*state.request.loaded,state.now))) : "No request loaded. Proving is unavailable.",
+                                state.request.loaded ? (RequestWindowMessage(RequestWindowAt(*state.request.loaded,state.now))) : "No request loaded. Proving is unavailable.",
                                 state.node_busy ? "Testing connection. Wallet secrets are not accessed." :
                                   state.node_probe.result ? "Connection report above. Proving remains unavailable." :
                                   "Connection untested or settings changed. Test again.",
