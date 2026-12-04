@@ -135,7 +135,9 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
         await page.addStyleTag({content:`html {font-size:${16*scale}px!important}`});
         await page.evaluate(()=>document.fonts.ready);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`home ${width}/${scale*100}%`);
-        assert.match(await page.locator('.quietproof-home').innerText(),/PoSC.*default/s);
+        const introduction = await page.locator('.quietproof-hero').innerText();
+        assert.match(introduction, /proof of signature custody/i);
+        assert.match(introduction, /wallet signature for the exact request/i);
         if (process.env.QUIETPROOF_HOSTING_ARTIFACTS) {
           await mkdir(process.env.QUIETPROOF_HOSTING_ARTIFACTS,{recursive:true});
           await page.screenshot({path:resolve(process.env.QUIETPROOF_HOSTING_ARTIFACTS,`${name}-home-${width}-${scale*100}.png`),fullPage:true});
