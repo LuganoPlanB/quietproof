@@ -71,6 +71,16 @@ QuietProof itself is not a Lightning protocol and proves no off-chain balance or
 
 An application can use key-control evidence as one input to an escrow or bridge decision. A valid QuietProof never proves that bitcoin is locked, that destination-chain state is final, or that one-time issuance occurred. Those remain separate, mandatory controls.
 
+## Voluntary redemption on a post-quantum Bitcoin fork
+
+Suppose a Bitcoin hard fork lets you claim coins at a new address protected by post-quantum signatures. If your old Bitcoin address has only ever revealed a fingerprint of its public key, you have a reason to keep the full key private. Someone who obtains it could use a sufficiently powerful quantum computer to recover the spending key. [Bitcoin’s discussion of quantum key recovery](https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki)
+
+To opt in, you would sign a request in your old wallet naming the fork, the snapshot block, your specific coins and your new address. QuietProof would let you send proof that you had a valid wallet signature for that exact request. The claim would link the old coins to the new address while keeping the signature and old public key private. [What QuietProof proves](/what-it-proves)
+
+The fork would have to verify the proof, check the coins and their amounts against its snapshot, and credit the signed destination only once per eligible output. Your original bitcoin would stay in place whether you claimed or did nothing.
+
+This is a proposed use. If the old public key is already exposed, a claim cannot undo that exposure. Before relying on redemption, the fork would need independent review of whether a quantum attacker could forge a claim or learn the hidden key from its proof. [QuietProof’s security assumptions](/security)
+
 ## “Skin in the game” and future directions
 
 V1 works with disclosed outputs and disclosed values. It could become one part of a later system that proves richer private statements:
