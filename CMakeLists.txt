@@ -350,6 +350,9 @@ if(BUILD_TESTING)
       --driver $<TARGET_FILE:quietproof-bitcoin-message-driver>
       --cli $<TARGET_FILE:quietproof-cli> --work ${CMAKE_CURRENT_BINARY_DIR}/tests/results)
     set_tests_properties(quietproof-bitcoin-message-test PROPERTIES TIMEOUT 120)
+    add_quietproof_test(quietproof-browser-codec-test tests/wasm/codec_test.cc
+      ${CMAKE_CURRENT_SOURCE_DIR}/tests/wasm/fixtures)
+    target_link_libraries(quietproof-browser-codec-test PRIVATE LongfellowZKQuietProof::signature)
     add_quietproof_test(quietproof-signature-envelope-test tests/quietproof/signature_envelope_test.cc
       ${CMAKE_CURRENT_SOURCE_DIR}/spec/signature-profile-v1.json)
     target_link_libraries(quietproof-signature-envelope-test PRIVATE LongfellowZKQuietProof::signature)

@@ -19,11 +19,11 @@ are generated into the build's `tests/wasm-real` by
 are retained there. Private native authorisation inputs are temporary and never
 served to either browser engine. Existing numbered fixture bytes are preserved.
 
-Regenerate all files from the native core (from the repository):
+The native browser codec test compares the PoSC fixtures byte for byte. To regenerate them from a signature-enabled build, run
 
 ```sh
 cmake --build build-native --target quietproof-browser-codec-test
-build-native/quietproof-browser-codec-test tests/wasm/fixtures
+build-native/quietproof-browser-codec-test --write tests/wasm/fixtures
 ```
 
 `tests/wasm/codec_test.cc` defines the exact source options, claims, time and
