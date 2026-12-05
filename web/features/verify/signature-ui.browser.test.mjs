@@ -83,7 +83,7 @@ for (const [name,engine] of engines) {
         await page.getByLabel('Signing script kind').selectOption('p2wpkh');
         const create=page.getByRole('button',{name:'Create request',exact:true});await create.focus();await page.keyboard.press('Enter');
         const preview=page.getByRole('region',{name:'Canonical request preview'});await preview.waitFor();
-        assert.match(await preview.innerText(),/Signature possession/);assert.match(await preview.innerText(),/does not establish signing time/);
+        assert.match(await preview.innerText(),/wallet signature for this request/i);assert.match(await preview.innerText(),/does not establish signing time/);
         await capture('RequestForm',layout,preview);
         const event=page.waitForEvent('download');await page.getByRole('link',{name:'Download .qpr request',exact:true}).click();
         const file=await event;const bytes=await readFile(await file.path());assert.equal(bytes[4],4);
@@ -119,7 +119,7 @@ for (const [name,engine] of engines) {
         assert.equal(await page.locator('#qp-verify-proof-mode option[value="key-knowledge"]').count(),0);
         await proofInput.setInputFiles(upload('legacy.qpf',await readFile(new URL('../../../tests/wasm/fixtures/0.qpf',import.meta.url))));
         await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles(upload('retained.qpr',request));
-        await inspect.click();await page.getByRole('alert').filter({hasText:'Proof mode does not match'}).waitFor();
+        await inspect.click();await page.getByRole('alert').filter({hasText:'Cannot decode this proof'}).waitFor();
         await capture('mismatched-mode',layout);
         await proofInput.setInputFiles(upload('public.qpf',proof));
         await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles([]);
@@ -151,7 +151,7 @@ for (const [name,engine] of engines) {
       await page.locator('[data-result=crypto]').filter({hasText:/^Valid$/}).waitFor({ timeout:240000 });
       const results=page.getByRole('region',{name:'Verification results'});
       assert.equal(await page.getByRole('heading',{name:'Separate verification results',exact:true}).evaluate(element=>element===document.activeElement),true,'completed results receive keyboard focus');
-      assert.match(await results.innerText(),/Signature possession/);assert.match(await results.innerText(),/can be delegated/);
+      assert.match(await results.innerText(),/wallet signature for this request/i);assert.match(await results.innerText(),/can be delegated/);
       assert.match(await results.innerText(),/does not prove knowledge of the private key/);
       assert.equal(await page.locator('[data-result=explorer]').innerText(),'Unavailable');
       for(const layout of layouts)await capture('results',layout,results);
@@ -258,7 +258,7 @@ for (const [name,engine] of engines) {
       const workflow=workflows.find(w=>w.id==='mainnet-mixed-same-key');let explorerCalls=0;
       await page.route('https://blockstream.info/**',route=>{explorerCalls++;return route.fulfill(providerResponse(workflow,route.request().url()));});
       await page.goto(disabledOrigin+'/request');
-      const mode=page.getByLabel('Proof mode',{exact:true});
+      const mode=page.getByLabel('What the proof checks',{exact:true});
       assert.equal(await mode.inputValue(),'signature-possession');
       await page.getByLabel('Bitcoin addresses').fill(workflow.claims.map(c=>c.address).join('\n'));
       await page.getByRole('button',{name:'Look up outputs',exact:true}).click();
@@ -272,7 +272,7 @@ for (const [name,engine] of engines) {
       assert.equal(await mode.locator('option[value="key-knowledge"]').count(),0);
       const before=explorerCalls;
       await page.goto(disabledOrigin+'/verify');
-      const verificationMode=page.getByLabel('Proof mode (chosen independently)',{exact:true});
+      const verificationMode=page.getByLabel('What the proof checks',{exact:true});
       assert.equal(await verificationMode.inputValue(),'signature-possession');
       await page.getByLabel('Proof file (.qpf)',{exact:true}).setInputFiles(upload('public.qpf',proof));
       await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles(upload('retained.qpr',request));
@@ -291,7 +291,7 @@ for (const [name,engine] of engines) {
       const page=await browser.newPage({viewport:{width:375,height:812}});
       await page.route('https://blockstream.info/**',()=>{throw new Error('Default offline verification must not contact an explorer');});
       await page.goto(origin+'/verify');
-      const mode=page.getByLabel('Proof mode (chosen independently)',{exact:true});
+      const mode=page.getByLabel('What the proof checks',{exact:true});
       assert.equal(await mode.inputValue(),'signature-possession');
       assert.equal(await page.getByLabel('Expected policy source').inputValue(),'request');
       await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles(upload('retained.qpr',request));
@@ -299,7 +299,7 @@ for (const [name,engine] of engines) {
       const legacy=await readFile(new URL('../../../tests/wasm/fixtures/0.qpf',import.meta.url));
       await input.setInputFiles(upload('legacy.qpf',legacy));
       await page.getByRole('button',{name:'Inspect proof and policy',exact:true}).click();
-      await page.getByRole('alert').filter({hasText:'Proof mode does not match'}).waitFor();
+      await page.getByRole('alert').filter({hasText:'Cannot decode this proof'}).waitFor();
       assert.equal(await mode.inputValue(),'signature-possession','old proof versions never change the selected mode');
       for(const [family,profileName] of [['signature-p2pkh','bitcoin-message-ecdsa-v1'],['signature-p2wpkh','bip322-ecdsa-v1']]) {
         await input.setInputFiles(upload(family+'.qpf',await readFile(resolve(fixtureRoot,family+'.qpf'))));

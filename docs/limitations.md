@@ -16,7 +16,7 @@ are available separately. Please contact us for further information.
 
 ## Knowledge is not ownership
 
-PoSC shows possession of a signature authorizing the exact request.
+A valid proof shows that whoever made it had a wallet signature for the exact request.
 The wallet owner can delegate that signature without sharing the secret key.
 The proof alone cannot tell you whether the prover:
 
@@ -32,7 +32,7 @@ These questions require organizational, legal, and operational evidence outside 
 
 QuietProof does not discover undisclosed assets or liabilities. It does not prove that assets exceed liabilities, that the claimed UTXOs form a complete reserve set, or that customer balances were calculated correctly.
 
-A proof-of-reserves or solvency system may use QuietProof for its signature-custody layer, but must add liability commitments, inclusion and completeness mechanisms, and an independently reviewed accounting policy.
+A proof-of-reserves or solvency system may use QuietProof to check signatures for disclosed outputs, but must add liability commitments, inclusion and completeness mechanisms, and an independently reviewed accounting policy.
 
 ## A proof is not a lock
 
@@ -42,8 +42,7 @@ Where continued availability matters, monitor outpoints and use the appropriate 
 
 ## The verifier still needs Bitcoin evidence
 
-The zero-knowledge proof checks its signature-custody
-relation to the public key fingerprint. A chain provider separately checks the outpoint, amount, script, network, confirmations, and unspent state.
+The zero-knowledge proof ties the wallet signature to the exact request and the public key fingerprint. A chain provider separately checks the outpoint, amount, script, network, confirmations, and unspent state.
 
 The bundled CLI provider checks a stable current Bitcoin Core tip. A null `gettxout` response is inconclusive, not proof that an output was spent. Historical statements require a separately implemented and authenticated historical provider through the library API.
 
@@ -89,7 +88,7 @@ The browser reactor is separately qualified for desktop Chromium and WebKit
 on the [named reference host](/performance#browser-resource-boundary). Firefox,
 physical mobile/low-RAM devices and actual screen-reader use are unqualified.
 The browser proof-file limit is 134221889 bytes (128 MiB plus envelope); observed
-PoSC linear allocation for 16 claims reaches
+WebAssembly linear memory allocation for 16 claims reaches
 1,301,413,888 B, with a 2 GiB module maximum, in addition
 to file/JS/browser memory. This is not process RSS or a total-RAM guarantee.
 Run one operation at a time and preserve failure/incomplete states.

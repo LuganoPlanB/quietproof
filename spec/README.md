@@ -1,6 +1,8 @@
 # Independent Sage reference model
 
-## PoSC: signature custody
+<span id="posc-signature-custody"></span>
+
+## Checking the signature
 
 `posc_reference.sage` models the
 [signature-possession v1 relation](quietproof-signature-v1.md). Its public
@@ -66,9 +68,7 @@ feeds every representable tuple into the actual composed C++ constraint
 evaluator, bypassing native signature preverification. Infinite keys and
 257-bit affine aliases are accounted as mathematical cases without exact
 circuit input representations; they are not counted as circuit rejections.
-The `PoSC Sage reference` GitHub Actions job runs the model from
-fresh Sage calculations, requires byte-for-byte equality with their committed
-fixtures, and runs both C++ fixture consumers. PoSC also compares every row
+The Sage workflow recalculates the vectors, checks them byte for byte against the committed fixtures, and runs the C++ fixture checks. It also compares every row
 with the independent Python integer oracle. Both fresh JSON corpora and C++
 results are retained together as the `quietproof-sage-vectors` artifact.
 
@@ -81,5 +81,4 @@ proof of circuit completeness, Longfellow soundness, witness-wire constraints,
 parser correctness, wallet safety, replay/chain-state policy or resource limits.
 The original integrated malicious fresh-proof/advice qualification remains
 waived and unexecuted; these mathematical/assertion tests do not fill that gap.
-PoSC names the mathematical relation and its reference model. The existing wire
-mode, profile, circuit identity and CLI spelling remain `signature-possession`.
+The CLI uses `signature-possession` to identify this relation.

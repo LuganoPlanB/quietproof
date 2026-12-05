@@ -52,9 +52,11 @@ The arithmetic rules checked by the zero-knowledge proof. The circuit checks the
 
 A fresh random value used once. Together with durable consumption, it prevents the same proof conversation from being replayed as a new one.
 
-### PoSC
+<span id="posc"></span>
 
-Proof of Signature Custody, a proof of possession of a signature for the exact request. A private receipt permits same-request delegation; this does not prove private-key knowledge or signing time.
+### Wallet signature
+
+The wallet signs a message derived from the exact request. Someone who receives that signature can make the proof without the spending key. The proof does not tell the verifier who signed or when.
 
 ### Prover
 
@@ -70,7 +72,7 @@ The party or software that checks the proof, expected policy, replay state, and 
 
 ### Witness
 
-Private data used to satisfy a zero-knowledge circuit. PoSC uses the request-bound signature, compressed public key and derived intermediates. “Witness” in the proof-system sense is separate from Bitcoin transaction witness data.
+Private data used to satisfy a zero-knowledge circuit. QuietProof uses the request-bound signature, compressed public key and derived intermediates. “Witness” in the proof-system sense is separate from Bitcoin transaction witness data.
 
 ### Zero-knowledge proof
 

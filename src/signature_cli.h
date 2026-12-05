@@ -84,11 +84,11 @@ bool DecodeSignatureRequest(const std::vector<uint8_t>& request,
   if (request.size() >= 5 && std::memcmp(request.data(), "QPS1", 4) == 0 &&
       (request[4] == 1 || request[4] == 2)) {
     *error = proofs::QuietProofDecodeError::kMalformed;
-    std::cerr << "Unsupported request version. Create a v4 signature-custody request.\n";
+    std::cerr << "Unsupported request version. Create a v4 request.\n";
     return false;
   }
   if (request.size() >= 5 && std::memcmp(request.data(), "QPS1", 4) == 0 && request[4] == 3)
-    std::cerr << "superseded PoSC v3 request; reissue a v4 request and obtain fresh signatures/receipts/proofs\n";
+    std::cerr << "superseded v3 request; reissue a v4 request and obtain fresh signatures/receipts/proofs\n";
   else std::cerr << (*error == proofs::QuietProofDecodeError::kUnsupported ?
       "unsupported signature request profile/version\n" : "canonical v4 signature-possession request required\n");
   return false;

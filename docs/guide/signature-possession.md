@@ -1,15 +1,14 @@
 ---
-title: Native signature-possession workflow
-description: Default signature custody, stock-wallet authorisation, private receipt delegation and exact-request verification.
+title: Sign and prove with the CLI
+description: Sign a request in your wallet, pass a private receipt to the prover and check the proof against the original request.
 ---
 
-# Native signature-possession workflow
+# Sign and prove with the CLI
 
-The native PoSC workflow proves knowledge of a signature for the verifier's exact
-request. It does not prove private-key knowledge or signing time. A private
+The CLI lets you prove you have a valid wallet signature for the verifier’s exact request. It does not prove private-key knowledge or signing time. A private
 receipt lets another native prover answer the same request.
 
-PoSC uses **v4 only**. Reissue old v3 requests and their signatures, receipts
+Requests use the **v4** format. Reissue old v3 requests and their signatures, receipts
 and proofs. Compressed P2PKH defaults to `bitcoin-message-ecdsa-v1`; P2WPKH
 defaults to `bip322-ecdsa-v1`. See measured [stock Core](./core-signing) and
 [Sparrow](./sparrow#observed-compatibility) instructions. Both procedures use one
@@ -62,8 +61,7 @@ wallet. Homogeneous claims infer that kind when `--signing-kind` is omitted;
 mixed claims require an explicit signing kind and profile. For P2PKH, create a `legacy` address and select `p2pkh`; a
 `wpkh` descriptor does not imply a `pkh` alias. Review network, audience, purpose,
 nonce/expiry, amounts and exact claims through trusted request creation records.
-Native CLI `inspect` currently does **not** support PoSC requests/proofs; browser
-metadata inspection is a separate public capability, not authorisation.
+Use `quietproof inspect FILE` to read the public metadata in a v4 request or proof. Both the CLI and the browser can show these details before you verify the proof.
 
 ## Local wallet proving or private receipt delegation
 
@@ -119,13 +117,9 @@ names because existing destinations are never overwritten:
 
 Only the selected stock wallet signs. Unlock it separately if necessary; this
 path never unlocks, exports keys, funds or broadcasts. BIP322 uses a fixed
-synthetic zero-value transaction; the P2PKH default uses `signmessage`. Neither
-spends the real claims. A
-signing failure cannot switch modes, script kinds or export the key.
+synthetic zero-value transaction; the P2PKH default uses `signmessage`. Neither spends the coins named in the request. If signing fails, the CLI stops without switching script kinds or exporting the key.
 
-`private.qpa` is plaintext witness capability, bounded to4096 bytes and accepted
-only as a regular current-owner owner-only file. Its holder learns Q/signature
-and can re-prove the same request; copying it does not create freshness. Transfer
+`private.qpa` holds the signature and public key in plaintext. The CLI accepts only a regular file of at most 4096 bytes, owned by the current user with no group or other permissions. Anyone holding a copy can make another proof for the same request. A fresh request requires a new signature. Transfer
 only to the intended native prover and remove private copies under your own
 retention policy. Never upload it to the browser, publish it, put it in logs or
 embed it in a proof. Owned CLI buffers are cleared where implemented, but SDK,
@@ -166,7 +160,7 @@ proving, real receipts and wallet RPC stay native. The [native GUI](native-gui.m
 defaults to reviewing a v4 request and proving with its private receipt.
 
 Stop only the tutorial's owned node and remove its disposable data with its
-existing cleanup block. [Measured limits](/performance#posc-signature-possession-measurements)
+existing cleanup block. [Measured limits](/performance#proof-size-and-verification-time)
 are host-specific observations. The original L5.3 integrated malicious
 fresh-proof/advice attacks remain user-waived, unexecuted/unqualified; local
 review is not an external audit or universal soundness theorem.

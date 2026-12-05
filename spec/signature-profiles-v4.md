@@ -1,10 +1,10 @@
-# PoSC v4 signing profiles
+# Wallet signing profiles for v4 requests
 
 For wallet selection and executed transport/proof coverage see the
 [Sparrow matrix](../docs/guide/sparrow.md#observed-compatibility) and
 [stock Core workflow](../docs/guide/core-signing.md).
 
-This is the sole supported PoSC request, receipt and proof contract. Superseded
+This specification defines the supported request, receipt and proof formats. Superseded
 v3 requests/proofs and their v1 private receipts must be reissued; they are not
 converted or accepted.
 
@@ -103,7 +103,7 @@ must contain compressed-P2PKH headers31..34. Wrappers cannot change the profile.
 Uncompressed headers27..30 and SegWit-labelled headers35..42 are unsupported.
 This strict low-S policy agrees with the inspected stock Drongo ECKey.signEcdsa
 canonicalization; live installed-wallet qualification is a separate gate.
-Unknown/unsupported procedures fail closed without another signer or proof mode.
+An unknown or unsupported procedure MUST be rejected. The verifier MUST NOT substitute another signer or procedure.
 
 Public proof framing is `QPE1 || 04 || request_length:u32be || request ||
 proof_created_at:u64be || mode:u8 || profile:u16be || profile_version:u8 ||
@@ -121,12 +121,11 @@ proof_created_at:u64be`, hashed with domain
 Every supported procedure maps to the exact same approved ECDSA/HASH160
 arithmetic circuit: family1, circuit version1, rate4, queries128, public inputs53,
 digest `85fc9626e74e1944e736237c5f71220f982b05a3f786c491cf35ef2e56547d32`.
-One request yields one ordinary PoSC proof. No procedure selects executable
+Each request yields one proof. No procedure selects executable
 circuits, arbitrary digests, aggregation or in-circuit message hashing.
 
 Retained expected request, network/audience/purpose/time/quantity checks,
-current chain evidence and durable nonce acceptance remain mandatory. PoSC
-proves custody of an authorizing signature, including delegated custody.
+current chain evidence and durable nonce acceptance remain mandatory. The proof shows that the prover had a signature authorizing the request. The wallet operator may have given that signature to the prover.
 
 Reference semantics: [BIP322](https://github.com/bitcoin/bips/blob/master/bip-0322.mediawiki),
 [BIP137](https://github.com/bitcoin/bips/blob/master/bip-0137.mediawiki), and

@@ -412,7 +412,7 @@ int Run(const Options& options) {
       if ((state.validation_job || state.signature_job) && progress->revision == state.node_probe.revision) {
         state.proof_progress = *progress;
         if (progress->stage == ProofStage::Prove || progress->stage == ProofStage::Verify)
-          state.wallet_status = state.signature_job ? "Signature custody proof work continues locally. No wallet or key export is used." : "Wallet secrets have been cleared from input. Work continues on the proof worker.";
+          state.wallet_status = state.signature_job ? "The prover is working locally from the receipt. The spending key stays in the wallet." : "Wallet secrets have been cleared from input. Work continues on the proof worker.";
         if (options.smoke_test) std::cout << "GUI proof stage: " << static_cast<int>(progress->stage)
             << " phase=" << static_cast<int>(progress->phase) << std::endl;
       }

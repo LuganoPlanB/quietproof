@@ -37,7 +37,7 @@ fixed user-facing explanations. File sizes are checked before reading, protocol
 values are checked again in WASM, and evidence is bounded to 16 exact claims.
 Unexpected/malformed responses cannot establish proof or chain validity.
 
-Both WASM builds import `clock_time_get` and `random_get` from `wasi_snapshot_preview1`. The PoSC prover also imports `fd_close`, `fd_seek` and `fd_write` for diagnostics. The loader checks the exact set for each build. No filesystem,
+Both WASM builds import `clock_time_get` and `random_get` from `wasi_snapshot_preview1`. The build that can generate proofs also imports `fd_close`, `fd_seek` and `fd_write` for diagnostics. The loader checks the exact set for each build. No filesystem,
 preopen, socket, environment or process capability exists. Descriptor 2 is a
 bounded 64 KiB diagnostic sink; close/seek never grant access. Memory ranges and
 iovec counts are checked; entropy failures clear the requested region and fail
@@ -130,7 +130,7 @@ with `DOCS_BASE=/quietproof/`, and set
 `QUIETPROOF_WEBKIT_EXECUTABLE` selects the qualified local WebKit launcher.
 Firefox is unsupported and unqualified. Resource/accessibility qualification
 and full adversarial round trips are separate gates from these input checks.
-Desktop signature-proof measurements and the corresponding build identifiers are in the [performance record](./performance#posc-signature-possession-measurements).
+Desktop signature-proof measurements and the corresponding build identifiers are in the [performance record](./performance#proof-size-and-verification-time).
 The original L5.3 integrated malicious fresh-proof/advice attacks remain
 user-waived, unexecuted and unqualified; browser checks do not fill that gap.
 Repository 200% text-size captures are not browser page zoom or physical-mobile

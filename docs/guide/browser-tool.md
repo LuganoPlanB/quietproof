@@ -22,7 +22,7 @@ business decision or establishes exclusive control, ownership or solvency.
 | Networks | Mainnet and signet; choose explicitly. A `tb1` address does not identify signet by itself. |
 | Scripts | Native P2WPKH and compressed-key P2PKH, including mixed claims sharing one fingerprint. A P2PKH address alone cannot establish key encoding. |
 | Claim count | One or two addresses sharing a key hash; select 1–16 exact outputs with one key fingerprint. No automatic output selection. |
-| File sizes | A one-claim PoSC proof measured 47.42 MiB. Keep the original request for verification. |
+| File sizes | In a desktop benchmark, a proof for one output measured 47.42 MiB. Keep the original request for verification. |
 | Unsupported | P2SH, P2WSH, P2TR, uncompressed-key P2PKH and other scripts; historical snapshot and bridge verification. Metadata inspection is not acceptance. |
 | Browsers | Current v4 routing was qualified in isolated desktop Chromium. Earlier WebKit qualification does not establish current v4 coverage; Firefox remains unqualified. |
 | Resources | Allow up to 2 GiB for WebAssembly plus memory for the browser and files. Proving can take minutes. |
@@ -61,12 +61,8 @@ The request discloses outpoints, amounts, script kinds, key fingerprints,
 verifier/purpose and a message hash. Send it through an appropriate channel and
 restrict retention: it links a counterparty to disclosed coins.
 
-Standard artifacts default to **Signature custody (PoSC)** and show a signing
-kind and profile. P2PKH defaults to Bitcoin Signed Message; P2WPKH to BIP322.
-Mixed-kind requests need explicit signer/profile selection. The single PoSC
-format is v4; reissue old v3 exchanges. Retain the exact downloaded request.
+The request records how the wallet will sign. P2PKH defaults to Bitcoin Signed Message and P2WPKH to BIP322. If the outputs include both kinds, choose the signing kind and procedure explicitly. Keep the downloaded v4 request. For an old v3 exchange, start again with a fresh request.
 See the measured [wallet/profile matrix](./sparrow#observed-compatibility).
-The website uses PoSC throughout. A signature can be delegated for the same request. It does not establish exclusive control or solvency.
 
 ## 2. Sign in your wallet and prove in the browser
 
@@ -159,6 +155,4 @@ acceptance record. Keep your own controlled request/proof/policy/software
 evidence and protect its disclosed wallet links.
 
 For operator trust and response-header limitations, read
-[browser security and hosting](/browser-security). To exercise the complete
-handoff without real coins, live provider access or private wallet material, use the
-[public disposable fixture roundtrip](/wasm-build#public-fixture-roundtrip).
+[browser security and hosting](/browser-security). The [browser round-trip test](https://github.com/LuganoPlanB/quietproof/blob/main/web/features/prove/roundtrip.browser.test.mjs) exercises the whole exchange with test coins, a disposable signing key and simulated explorer responses.

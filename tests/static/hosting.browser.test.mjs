@@ -128,7 +128,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
     });
   });
 
-  test(`${name}: homepage PoSC meaning, keyboard handoff and 100%/200% reflow`, { timeout: 120000 }, async () => {
+  test(`${name}: homepage proof meaning, keyboard handoff and 100%/200% reflow`, { timeout: 120000 }, async () => {
     await withHostingPage(name, engine, 'home', async page => {
       for (const [width,height] of [[375,812],[1440,900]]) for (const scale of [1,2]) {
         await page.setViewportSize({width,height});await page.goto(origin+'/');
@@ -136,7 +136,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
         await page.evaluate(()=>document.fonts.ready);
         assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`home ${width}/${scale*100}%`);
         const introduction = await page.locator('.quietproof-hero').innerText();
-        assert.match(introduction, /proof of signature custody/i);
+        assert.match(introduction, /bitcoin stays in place/i);
         assert.match(introduction, /wallet signature for the exact request/i);
         if (process.env.QUIETPROOF_HOSTING_ARTIFACTS) {
           await mkdir(process.env.QUIETPROOF_HOSTING_ARTIFACTS,{recursive:true});

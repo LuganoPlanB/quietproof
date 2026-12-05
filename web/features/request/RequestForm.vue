@@ -148,15 +148,15 @@ async function saveRequest() {
     <p class="quietproof-total" role="status">Selected: {{ summary.count }}/16 outputs · {{ summary.keys }}/1 key fingerprints · <strong>{{ summary.totalSats }} sats</strong></p>
     <fieldset>
       <legend>3. Set the request context</legend>
-      <label for="qp-request-proof-mode">Proof mode</label>
+      <label for="qp-request-proof-mode">What the proof checks</label>
       <select id="qp-request-proof-mode" value="signature-possession" aria-describedby="qp-request-mode-help">
-        <option value="signature-possession">Signature custody (PoSC)</option>
+        <option value="signature-possession">Wallet signature for the exact request</option>
       </select>
       <button type="button" :disabled="capabilityState === 'checking'" @click="checkCapabilities">Check signature support</button>
       <p v-if="capabilityState === 'checking'" role="status">Checking the local verifier’s proof capabilities…</p>
-      <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build.</p>
+      <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a build with wallet-signature support.</p>
       <p v-if="capabilityError" role="status">{{ capabilityError }}</p>
-      <p id="qp-request-mode-help">This requests knowledge of a signature authorizing this exact request, without proving private-key knowledge. The signature may be delegated for the same request. The prover learns the signature and public key; the verifier receives only the public .qpf proof and .qpr request. Keep .qpa authorization receipts private and outside this page.</p>
+      <p id="qp-request-mode-help">The wallet signs this exact request. Someone else can use the signature to make the proof without the spending key. The prover sees the signature and public key. The verifier needs only the public .qpf and the original .qpr. Keep private .qpa receipts out of this page.</p>
       <div>
         <label for="qp-signing-kind">Signing script kind</label>
         <select id="qp-signing-kind" v-model="signingKind" aria-describedby="qp-signing-kind-help">
@@ -189,7 +189,7 @@ async function saveRequest() {
       <h2>Review the request</h2>
       <p>These facts were decoded from the canonical request. Editing any input clears this preview. A new creation generates a fresh nonce.</p>
       <dl>
-        <dt>Proof mode</dt><dd>Signature possession · request-bound authorization</dd>
+        <dt>What the proof checks</dt><dd>A wallet signature for this request</dd>
         <template v-if="preview.metadata.proofMode === 'signature-possession'"><dt>Signing kind · procedure</dt><dd>{{ preview.metadata.signingKind.toUpperCase() }} · {{ preview.metadata.signatureProfileLabel }} ({{ preview.metadata.signatureProfileName }} · v{{ preview.metadata.signatureProfileVersion }})</dd></template>
         <dt>Network · statement version</dt><dd>{{ preview.metadata.network }} · v{{ preview.metadata.statementVersion }}</dd>
         <dt>Intended verifier</dt><dd>{{ preview.metadata.verifier }}</dd>

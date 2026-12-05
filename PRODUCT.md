@@ -12,18 +12,18 @@ web
 
 QuietProof serves two audiences at once:
 
-- Custodians, auditors, OTC counterparties, lenders, escrow operators, and collaborative-protocol designers who need to establish control of disclosed Bitcoin funds before a transaction takes place.
+- Custodians, auditors, OTC counterparties, lenders, escrow operators, and collaborative-protocol designers who need to check a wallet signature for specific coins before a transaction takes place.
 - Bitcoin engineers, cryptographers, integrators, and independent reviewers who need the exact protocol, circuit, operational, and security details before relying on an implementation.
 
 Newcomers may understand Bitcoin addresses and balances without understanding public-key hashes, zero-knowledge proofs, circuit families, or Fiat–Shamir transcripts. The site must let them understand the value and limits of QuietProof before introducing those terms.
 
 ## Product Purpose
 
-Explain and document QuietProof: a challenge-bound, off-chain proof of signature custody (PoSC) for one compressed-key hash across native P2WPKH/P2PKH outputs. The default prover knows a valid wallet signature for the exact request; a wallet owner can delegate it without exporting the spend key. The public proof reveals neither the signature nor the private or compressed public key.
+Explain how QuietProof lets someone prove they have a valid wallet signature for an exact request. The request names native P2WPKH or compressed-key P2PKH outputs that share one key hash. A wallet owner can give the signature to the prover and keep the spending key. The public proof reveals neither the signature nor the private or compressed public key.
 
 The site should explain custody, disclosed proof-of-funds, collateral and protocol admission, with technical documentation. Describe key privacy accurately: proofs expose coins, amounts, and wallet links; recipients can trace them and associate known identities.
 
-Signature custody does not establish private-key knowledge, exclusive control, signing time, reserved funds or solvency. A private receipt permits re-proving the same request. The site must make those boundaries unmistakable.
+The proof does not establish private-key knowledge, exclusive control, signing time, reserved funds or solvency. A private receipt permits re-proving the same request. The site must make those boundaries unmistakable.
 
 ## Brand Personality
 
@@ -39,7 +39,7 @@ Calm, civic, and exact. QuietProof should feel like capable public-interest infr
 
 ## Design Principles
 
-1. Lead with the human job: prove control before moving money or revealing more than necessary.
+1. Start with why someone would ask for a proof before moving any money.
 2. Explain in layers: plain language first, operational detail second, normative cryptography always available.
 3. State the boundary with the claim: every “proves” statement should sit near the corresponding “does not prove” statement.
 4. Show a verifier–prover flow so challenge freshness and off-chain verification are concrete rather than abstract.

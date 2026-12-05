@@ -22,7 +22,7 @@ def main():
                         default=Path(os.environ.get('WASI_SDK_PATH', '/opt/wasi-sdk')))
     parser.add_argument('--jobs', type=int, default=2)
     parser.add_argument('--signature-mode', action=argparse.BooleanOptionalAction, default=True,
-                        help='Include PoSC (default); --no-signature-mode builds a disabled reactor for capability tests')
+                        help='Enable wallet-signature proofs (default); --no-signature-mode builds a disabled reactor for capability tests')
     args = parser.parse_args()
     if args.jobs < 1:
         parser.error('--jobs must be positive')

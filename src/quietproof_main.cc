@@ -82,9 +82,9 @@ void PrintUsage(std::ostream& output) {
          "[--purpose PURPOSE] --nonce-store FILE [--min-confirmations N] "
          "[--minimum-total-sats N] [--max-lifetime SECONDS] [--network NETWORK]\n"
       << "  quietproof inspect FILE\n"
-      << "Proof mode defaults to signature-possession (PoSC). Standard builds include it.\n"
+      << "A proof shows that its maker had a valid wallet signature for the exact request.\n"
       << "  quietproof challenge create [--signing-kind p2pkh|p2wpkh] [--signing-profile bitcoin-message-ecdsa-v1|bip322-ecdsa-v1] [CHALLENGE OPTIONS]\n"
-      << "    PoSC uses v4 only. P2PKH defaults to Bitcoin Signed Message; P2WPKH defaults to BIP322.\n"
+      << "    Supported request format: v4 only. P2PKH defaults to Bitcoin Signed Message; P2WPKH defaults to BIP322.\n"
       << "    P2PKH BIP322 Full requires explicit --signing-profile bip322-ecdsa-v1.\n"
       << "    Mixed script kinds require both --signing-kind and --signing-profile.\n"
       << "  quietproof authorize --request REQUEST --receipt-output PRIVATE.qpa --rpc-wallet NAME [RPC OPTIONS]\n"
@@ -633,7 +633,7 @@ int Verify(int argc, char** argv) {
     return PrintResult({proofs::QuietProofVerifyResult::kMalformedStatement, {}});
   if ((expected.size() >= 5 && std::memcmp(expected.data(), "QPS1", 4) == 0 && expected[4] == 3) ||
       (bytes.size() >= 5 && std::memcmp(bytes.data(), "QPE1", 4) == 0 && bytes[4] == 3)) {
-    std::cerr << "superseded PoSC v3 artifact; reissue a v4 request/signature/receipt/proof\n";
+    std::cerr << "superseded v3 artifact; reissue a v4 request/signature/receipt/proof\n";
     return PrintResult({proofs::QuietProofVerifyResult::kUnsupported, {}});
   }
   proofs::QuietProofSignatureStatementV4 statement;
@@ -695,7 +695,7 @@ int Inspect(const std::string& path) {
   const bool signature_proof = bytes.size() >= 5 && std::memcmp(bytes.data(), "QPE1", 4) == 0 && bytes[4] >= 3;
   if (signature_request || signature_proof) {
     if (bytes[4] == 3) {
-      std::cerr << "superseded PoSC v3 artifact; reissue a v4 request/signature/receipt/proof\n"; return kUnsupported;
+      std::cerr << "superseded v3 artifact; reissue a v4 request/signature/receipt/proof\n"; return kUnsupported;
     }
     proofs::QuietProofSignatureStatementV4 request;
     proofs::QuietProofSignatureEnvelopeMetadataV4 metadata;
@@ -724,7 +724,7 @@ int Inspect(const std::string& path) {
   }
   if (bytes.size() >= 5 && (std::memcmp(bytes.data(), "QPS1", 4) == 0 ||
                            std::memcmp(bytes.data(), "QPE1", 4) == 0)) {
-    std::cerr << "Unsupported artifact version. Create a fresh v4 signature-custody request.\n";
+    std::cerr << "Unsupported artifact version. Create a fresh v4 request.\n";
     return kUnsupported;
   }
   std::cerr << "Unrecognized request or proof file.\n";

@@ -3,7 +3,7 @@
 The reactor uses the same pinned Longfellow SDK as the native build:
 `d2b0fc515f8663e38c79a28e8900ce8438e0106e`. It creates and inspects canonical requests, inspects proof metadata, and
 performs real policy-bound proof verification followed by separate explorer
-assessment. It also imports wallet signatures and generates PoSC proofs in a disposable worker. WASI SDK 34.0 is the qualified toolchain.
+assessment. It also imports wallet signatures and generates proofs locally in a disposable worker. WASI SDK 34.0 is the qualified toolchain.
 
 For the public workflow, start with the [browser guide](./guide/browser-tool).
 This page is for building and operating its static artifact.
@@ -58,7 +58,7 @@ record. Use a fresh work directory when switching compiler installations:
 CMake can retain its old compiler, so the driver rejects a mismatched cache.
 No native dependency prefix is used for the reactor.
 
-The published site requires a reactor with signature possession enabled. The packaging tools check the compiled capability.
+The published site requires a reactor that can generate and verify proofs. The packaging tools check the compiled capability.
 
 ## Build and preview the complete static artifact
 

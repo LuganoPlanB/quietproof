@@ -52,7 +52,7 @@ defineExpose({ ticket: () => history?.ticket() ?? Promise.resolve(null), saveReq
     <button type="button" :disabled="!ready || pending" @click="clear">Clear history and turn off</button>
     <ul v-if="state.requests.length">
       <li v-for="row in state.requests" :key="row.id">
-        <strong>{{ row.verifier }} · {{ row.network }}</strong><br>Signature possession · public request<br>Nonce {{ row.nonce }}<br>Expiry {{ row.expiresAt }} (Unix seconds; device-clock policy)
+        <strong>{{ row.verifier }} · {{ row.network }}</strong><br>Public wallet-signing request<br>Nonce {{ row.nonce }}<br>Expiry {{ row.expiresAt }} (Unix seconds; device-clock policy)
         <button v-if="props.selectable" type="button" @click="choose(row)">Use saved request as explicit expectation</button>
         <button type="button" @click="remove('requests', row.id)">Delete saved request {{ row.nonce.slice(0, 8) }}</button>
       </li>

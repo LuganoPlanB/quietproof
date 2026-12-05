@@ -83,7 +83,7 @@ export function decodeInspection(buffer, profiles) {
   const statementVersion = number(1), networkId = number(1);
   if (networkId > 4) throw new Error('Unsupported statement network.');
   let signingKind = null, signatureProfile = null, signatureProfileVersion = null, descriptor;
-  if (statementVersion === 3) throw new Error('Unsupported PoSC v3. Issue a fresh v4 request, signature, receipt and proof.');
+  if (statementVersion === 3) throw new Error('Unsupported v3 format. Issue a fresh v4 request, signature, receipt and proof.');
   if (statementVersion === 4) {
     if (number(1) !== 1) throw new Error('Unsupported signature mode.');
     signatureProfile = number(2);

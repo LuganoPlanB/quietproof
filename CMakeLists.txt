@@ -209,7 +209,7 @@ if(BUILD_TESTING)
       --signature-enabled "${QUIETPROOF_BUILD_SIGNATURE_MODE}"
       --generator "${CMAKE_GENERATOR}")
   option(QUIETPROOF_ENABLE_POSC_SAGE_TEST
-    "Run the PoSC Sage 10.6 reference model (requires Sage or Docker)" OFF)
+    "Run the wallet-signature Sage 10.6 reference model (requires Sage or Docker)" OFF)
 
   function(add_quietproof_test target source)
     add_executable(${target} ${source})

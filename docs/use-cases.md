@@ -5,7 +5,7 @@ description: Custody, audit, proof-of-funds, credit, wallet continuity, and coll
 
 # Where QuietProof can help
 
-QuietProof is most useful when one party needs request-bound evidence of Bitcoin signature custody **before** it makes sense to move funds, expose a public key, negotiate a contract, or assemble a collaborative transaction.
+An auditor, lender or trading partner can ask a fresh question about specific coins. QuietProof shows that whoever answered had a valid wallet signature for that request. The coins stay in place, and the verifier never receives the signature or the public key.
 
 ## Custody and audit
 
@@ -16,49 +16,47 @@ A custodian, exchange, fund, broker, or escrow operator can answer:
 > We possess a wallet signature for your exact request about these disclosed native P2WPKH or compressed-key P2PKH outputs.
 
 The public proof can be checked without publishing the compressed public keys
-or spending the claimed outputs. Native PoSC signing uses fixed synthetic
-BIP322 virtual transactions; it does not fund or broadcast a transaction.
+or spending the claimed outputs. When the wallet signs using BIP322, it signs a fixed virtual transaction. No one funds or broadcasts it.
 
-PoSC permits delegated signature custody and does not prove private-key
-knowledge, signing time or exclusive control. A complete proof of reserves must also address liabilities, asset completeness, valuation, and the possibility of shared or borrowed key access.
+Someone else can make the proof using the wallet signature. The proof cannot tell the auditor who holds the spending key, when the wallet signed or whether anyone else can spend the coins. A complete proof of reserves must also address liabilities, asset completeness, valuation, and the possibility of shared or borrowed key access.
 
 ### Auditor-to-custodian challenges
 
 An auditor can create a fresh, short-lived request for a known UTXO set. The custodian reviews it and returns a bound proof. The auditor independently checks the output data against Bitcoin and records the challenge as consumed.
 
-This workflow reduces the value of copied historical proofs and cleanly separates signature-custody evidence from the auditor’s chain, confirmation, value, and policy checks.
+Last year’s proof cannot answer this year’s request. The auditor still needs independent evidence of the amounts, confirmations and unspent status.
 
 ## Qualification before a deal
 
 ### Proof of disclosed funds
 
-An OTC desk, property seller, large merchant, escrow service, or institutional onboarding team can ask a counterparty to demonstrate control of disclosed funds before investing in a negotiation.
+Before arranging a large bitcoin trade, a broker can ask the buyer for a proof tied to coins the buyer agrees to disclose. If it checks out, the two still need to arrange settlement.
 
 The selected coins and values are disclosed and traceable. The proof does not reveal keys or the full wallet balance.
 
 ### Collateral preflight
 
-A prospective borrower can demonstrate control of proposed collateral before the parties negotiate a multisig migration, DLC, escrow, or other locking arrangement.
+A lender can ask for a proof tied to the coins a borrower offers as collateral. If the proof checks out, the parties can negotiate how to lock those coins.
 
 ```text
-discovery → off-chain proof of control → terms agreed → actual collateral transaction
+identify the coins → check the proof → agree on terms → lock the collateral
 ```
 
-QuietProof does not lock the collateral. It only makes the pre-contract capability check possible.
+Until the locking transaction takes effect, the coins can still be spent.
 
 ### Buyer, seller, or operator bonds
 
-A marketplace may ask a seller to prove control of a disclosed bond UTXO, or ask a buyer to demonstrate funding capability, before starting costly legal, KYC, escrow, or fulfillment work.
+A marketplace can ask for a proof tied to a seller’s proposed bond or a buyer’s proposed payment before starting legal or escrow work. Posting the bond or making the payment still takes a transaction.
 
 ## Separate proofs in application workflows
 
-Applications checking funds under different keys can request and verify a separate proof for each key. The application must define how those requests and acceptance decisions relate. Signature custody alone cannot establish a common person or organization.
+Applications checking funds under different keys can request and verify a separate proof for each key. The application must define how those requests and acceptance decisions relate. Even several valid proofs cannot establish that the same person or organization holds all the keys.
 
 ## Collaborative Bitcoin protocols
 
 ### CoinJoin admission
 
-A coordinator can ask a participant to prove control of a proposed supported input before spending resources on transaction construction. This can deter fake-input registration while avoiding premature public-key disclosure.
+A coordinator can ask for a proof tied to a proposed input before building a CoinJoin transaction. The wallet still has to sign the transaction itself. This can deter fake-input registration while avoiding premature public-key disclosure.
 
 ### Liquidity and channel qualification
 
@@ -68,7 +66,7 @@ QuietProof itself is not a Lightning protocol and proves no off-chain balance or
 
 ### Escrow and bridge preflight
 
-An application can use signature-custody evidence as one input to an escrow or bridge decision. A valid QuietProof never proves that bitcoin is locked, that destination-chain state is final, or that one-time issuance occurred. Those remain separate, mandatory controls.
+An application can check the proof before deciding whether to proceed with an escrow or bridge transfer. A valid QuietProof never proves that bitcoin is locked, that destination-chain state is final, or that one-time issuance occurred. Those remain separate, mandatory controls.
 
 ## Voluntary redemption on a post-quantum Bitcoin fork
 
@@ -85,7 +83,7 @@ This is a proposed use. If the old public key is already exposed, a claim cannot
 V1 works with disclosed outputs and disclosed values. It could become one part of a later system that proves richer private statements:
 
 1. A valid signature for a known compressed-key hash.
-2. Signature custody plus membership in a committed UTXO set.
+2. A wallet signature for an output in a committed UTXO set.
 3. A hidden UTXO controlled by the prover.
 4. Hidden aggregate value meeting a threshold.
 5. Private solvency or credit credentials.

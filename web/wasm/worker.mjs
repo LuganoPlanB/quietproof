@@ -20,7 +20,7 @@ self.onmessage = async ({ data }) => {
       finally { initializing = false; }
       self.postMessage({ id, type: 'ready', abiVersion: WASM_ABI_VERSION, capabilities: reactor.capabilities });
     } else if (data.type === 'signingMaterial' || data.type === 'prove') {
-      if (!reactor?.capabilities.signaturePossession) throw new Error('PoSC support is required.');
+      if (!reactor?.capabilities.signaturePossession) throw new Error('This build cannot generate wallet-signature proofs.');
       const metadata = reactor.inspect(data.request, false);
       const material = reactor.signingMaterial(data.request);
       if (data.type === 'signingMaterial') {

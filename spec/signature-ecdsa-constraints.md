@@ -187,7 +187,7 @@ verification have their own retained evidence and are not implied by L3 tests.
 
 ## Optional installed component
 
-`QUIETPROOF_BUILD_SIGNATURE_MODE` defaults to `OFF`. Enabling it creates the
+`QUIETPROOF_BUILD_SIGNATURE_MODE` defaults to `ON`. It creates the
 header-only build and installed target `LongfellowZKQuietProof::signature` and
 installs `circuit/bitcoin_ecdsa.h` and `circuit/bitcoin_ecdsa_witness.h`. These two
 headers and the signature export are omitted from a fresh OFF installation.
@@ -227,11 +227,4 @@ Installed signature consumers evaluate a valid tuple and reject a non-bit
 private input using the installed headers. Every command has a retained log and
 UTC/exit/hash record in the test work directory's `results.json`.
 
-Native musl packaging accepts `--signature-mode` and records
-`signatureConstraintsBuilt` in `release.json`. This opts into building and testing
-the constraints; the packaged CLI additionally exposes the explicitly selected signature
-authorize/prove/verify workflow while preserving scalar/multisig commands. The option is explicitly OFF by default, including when a release work
-directory is reused. WASI `scripts/build_wasm.py --signature-mode` and static
-`scripts/qualify_static.py --signature-mode` propagate the explicit capability.
-Both default OFF. See the native workflow and browser guide for actual CLI
-capabilities; native CLI v3 inspect remains unsupported.
+The musl release builds the signature constraints and records `signatureConstraintsBuilt` in `release.json`. Its CLI can authorize a request, make a proof and verify it. The WASI build (`scripts/build_wasm.py`) and static qualification (`scripts/qualify_static.py`) also enable signature support by default. Use `--no-signature-mode` to test a build with that capability disabled.

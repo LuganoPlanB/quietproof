@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure real the PoSC API serially with a disposable, unfunded test key."""
+"""Measure native proof generation and verification serially with a disposable, unfunded test key."""
 import argparse
 import copy
 from datetime import datetime, timezone

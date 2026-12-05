@@ -4,11 +4,11 @@ export const phaseLabel = Object.freeze({ reading: 'Reading bounded files', init
 
 export function claimDetails(metadata) {
   if (metadata?.proofMode === 'signature-possession') return {
-    label: 'Signature possession · request-bound authorization',
-    meaning: 'Knowledge of a signature authorizing the exact retained request. This does not prove knowledge of the private key. The signature can be delegated for that same request; proof creation time does not establish signing time.',
+    label: 'A wallet signature for this request',
+    meaning: 'A valid proof shows that the prover had a wallet signature for the exact request you kept. It does not prove knowledge of the private key. The signature can be delegated for that request. Proof creation time does not establish signing time.',
     disclosure: 'The native prover receives the signature and public key as private witness. The verifier receives the public .qpf proof and .qpr request. Keep .qpa authorization receipts private and outside this page.',
   };
-  return { label: 'Unsupported proof format', meaning: 'No signature-custody claim was verified.', disclosure: '' };
+  return { label: 'Unsupported proof format', meaning: 'The verifier could not check this proof.', disclosure: '' };
 }
 
 export function fundsEvidenceLabel(result) {

@@ -123,7 +123,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
       await capture('verify-empty',feature,verify);
       await page.getByLabel('Proof file (.qpf)',{exact:true}).focus(); await page.keyboard.press('Tab');
       assert.equal(await page.evaluate(()=>document.activeElement.id),'qp-verify-proof-mode');
-      assert.equal(await page.getByLabel('Proof mode (chosen independently)',{exact:true}).inputValue(),'signature-possession');
+      assert.equal(await page.getByLabel('What the proof checks',{exact:true}).inputValue(),'signature-possession');
       await page.keyboard.press('Tab');
       assert.equal(await page.getByRole('button',{name:'Check signature support',exact:true}).evaluate(el=>el===document.activeElement),true);
       await page.keyboard.press('Tab');

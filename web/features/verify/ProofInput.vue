@@ -124,15 +124,15 @@ function exportResult() {
         <input id="qp-proof" type="file" accept=".qpf" @change="proof = $event.target.files?.[0] ?? null">
         <p>Maximum file size: 134221889 bytes (128 MiB plus envelope). Size is checked before the file is read. Decoding runs in a disposable worker.</p>
         <p>Private .qpa authorization receipts are never proof uploads. Keep them in native wallet/prover tools; a receipt exposes the signature and public key to its holder.</p>
-        <label for="qp-verify-proof-mode">Proof mode (chosen independently)</label>
+        <label for="qp-verify-proof-mode">What the proof checks</label>
         <select id="qp-verify-proof-mode" value="signature-possession" aria-describedby="qp-verify-mode-help">
-          <option value="signature-possession">Signature custody (PoSC)</option>
+          <option value="signature-possession">Wallet signature for the exact request</option>
         </select>
         <button type="button" :disabled="capabilityState === 'checking' || busy" @click="checkCapabilities">Check signature support</button>
         <p v-if="capabilityState === 'checking'" role="status">Checking the local verifier’s proof capabilities…</p>
-        <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a PoSC-enabled build.</p>
+        <p v-else-if="capabilityState === 'ready' && !capabilities.signaturePossession" role="status">Signature possession is unavailable in this verifier build. Use a build with wallet-signature support.</p>
         <p v-if="capabilityError" role="status">{{ capabilityError }}</p>
-        <p id="qp-verify-mode-help">Require the independently retained expected .qpr request. This verifies knowledge of a request-bound signature, which can be delegated for that exact request. It does not prove private-key knowledge or when the signature was made. The prover learns the signature/public key; public verifiers receive the .qpf and .qpr. Never upload the private .qpa receipt.</p>
+        <p id="qp-verify-mode-help">Use the original .qpr you kept when you requested the proof. A successful check shows that the prover had a valid wallet signature for that request. The signer may have passed the signature to someone else. The proof does not identify who holds the spending key or when the wallet signed. You need only the public .qpf and .qpr. Keep the private .qpa receipt out of this page.</p>
       </fieldset>
       <fieldset>
         <legend>2. Choose independent expectations</legend>

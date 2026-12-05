@@ -114,7 +114,7 @@ for (const [name, engine] of [['chromium', chromium], ['webkit', webkit]].filter
       await page.getByRole('button', { name: 'Inspect proof and policy', exact: true }).click();
       await page.getByRole('alert').filter({ hasText: signatureEnabled
         ? 'Cannot decode' : 'Signature possession is unavailable in this verifier build.' }).waitFor();
-      assert.equal(await page.getByLabel('Proof mode (chosen independently)', { exact: true }).inputValue(), 'signature-possession');
+      assert.equal(await page.getByLabel('What the proof checks', { exact: true }).inputValue(), 'signature-possession');
       assert.equal(await page.getByRole('region', { name: 'Unverified inspection', exact: true }).count(), 0);
       assert.equal(await page.getByRole('region', { name: 'Verification results', exact: true }).count(), 0);
       assert.equal(requests.filter(r => r.url.startsWith('https://blockstream.info/')).length, before, 'invalid proof causes no explorer access');
