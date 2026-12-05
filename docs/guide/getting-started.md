@@ -1,4 +1,4 @@
-# Run a signature-custody example on regtest
+# Make and verify a proof on regtest
 
 Start a disposable Bitcoin Core 32.1 node and fund a new wallet. Run these commands in the same Bash session, using your installed Core binaries.
 

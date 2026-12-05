@@ -66,8 +66,8 @@ def main():
             assert view['circuit_approved'] and not view['proof_verified'] and view['signing_profile']==metadata['signing_profile']
             assert view['proof_bytes']==1
             old=root/f'v3-{count}.qpr';old.write_bytes(wire[:4]+b'\x03'+wire[5:])
-            assert 'superseded PoSC v3' in run(['inspect',old],66).stderr
-            assert 'superseded PoSC v3' in run(['signing-material','--request',old,'--output',root/'old-message'],66).stderr
+            assert 'superseded v3' in run(['inspect',old],66).stderr
+            assert 'superseded v3' in run(['signing-material','--request',old,'--output',root/'old-message'],66).stderr
             for version in [1,3]:
                 receipt=root/f'old-receipt-{count}.qpa';receipt.write_bytes(b'QPA1'+bytes([version])+bytes(105));receipt.chmod(0o600)
                 error=run(['prove','--request',path,'--receipt-input',receipt,'--output',root/f'old-proof-{count}.qpf'],66)

@@ -31,7 +31,7 @@ tar -xzf quietproof-v0.1.0-linux-x86_64-musl.tar.gz
 ```
 
 Substitute the downloaded version in these filenames. The archive contains the
-CLI with native Bitcoin Core RPC and PoSC enabled, license notices, the README, and
+CLI with Bitcoin Core RPC and wallet-signature proof support, license notices, the README, and
 `release.json` recording its version, source and SDK commits, compiler and binary
 SHA-256. Bitcoin Core remains a separately operated service.
 

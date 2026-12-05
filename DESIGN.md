@@ -55,7 +55,7 @@ Pages state their intended depth using plain labels such as “Start here,” �
 
 ## Content Rules
 
-- Prefer “prove control of a Bitcoin spend key” over “prove ownership of Bitcoin.”
+- Describe what the prover had: a valid wallet signature for the verifier’s exact request.
 - Say “P2WPKH witness program” in technical material; introduce it up front as “the fingerprint embedded in a common kind of Bitcoin address.”
 - Always distinguish proof verification from chain-state verification.
 - Always state that key access could be shared or temporary and that QuietProof does not establish exclusive control.

@@ -1,6 +1,6 @@
 ---
 title: Stock Bitcoin Core signing
-description: Compressed P2PKH descriptor addresses, request-bound signing and offline signature custody proofs.
+description: Compressed P2PKH descriptor addresses, request-bound signing and offline proof generation.
 ---
 
 # Stock Bitcoin Core signing
@@ -97,7 +97,7 @@ and does not spend the real claims. Actual Core P2PKH Full authorization/import
 was qualified, without generating another public-chain proof. Sparrow 2.5.6
 cannot produce Full. See [the measured matrix](./sparrow#observed-compatibility).
 
-All procedures use **v4 only**, with one unchanged circuit and one PoSC proof.
+Both signing procedures use the **v4** format and the same circuit. Each request yields one proof.
 Reissue rejected v3 requests and all dependent signatures/receipts/proofs.
 The verifier derives the profile/digest from its retained request and local
 circuit policy. A signature wrapper cannot override them.

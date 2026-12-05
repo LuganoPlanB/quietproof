@@ -20,7 +20,7 @@ export default defineConfig({
   title: "QuietProof",
   titleTemplate: ":title · QuietProof",
   description:
-    "Prove control of P2WPKH bitcoin without revealing private keys or compressed public keys.",
+    "Prove you have a wallet signature for a specific request without revealing the signature or public key.",
   cleanUrls: true,
   lastUpdated: true,
   transformHtml: secureHtml,
@@ -49,8 +49,8 @@ export default defineConfig({
                     ["./signature-profile-v1.json", "/references/signature-profile-v1.json"],
                     ["../scripts/generate_signature_profile.py", "/references/generate_signature_profile.py"],
                     ["./../scripts/generate_signature_profile.py", "/references/generate_signature_profile.py"],
-                    ["README.md#posc-signature-custody", "/technical/sage#posc-signature-custody"],
-                    ["./README#posc-signature-custody", "/technical/sage#posc-signature-custody"],
+                    ["README.md#checking-the-signature", "/technical/sage#checking-the-signature"],
+                    ["./README#checking-the-signature", "/technical/sage#checking-the-signature"],
                   ])
                 : sourcePath.endsWith("technical/signature-profiles-v4.md")
                   ? new Map([

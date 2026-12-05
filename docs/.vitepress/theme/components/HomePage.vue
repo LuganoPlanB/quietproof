@@ -4,7 +4,7 @@
       <div class="planb-hero__overlay" aria-hidden="true"></div>
       <div class="planb-container planb-hero__inner">
         <div class="quietproof-hero__copy">
-          <p class="planb-eyebrow">Off-chain proof of signature custody</p>
+          <p class="planb-eyebrow">Wallet signatures</p>
           <h1 id="quietproof-title">Answer a Bitcoin wallet challenge in private.</h1>
           <p class="planb-lede">
             Prove that you have a wallet signature for the exact request. Your bitcoin stays in place.
@@ -20,9 +20,7 @@
           <p class="quietproof-address__label">The public clue</p>
           <code>bc1q ···· 7k3p</code>
           <p>
-            A common Bitcoin address contains a fingerprint of a public key. QuietProof can show
-            custody of a valid wallet signature for that fingerprint and your exact request,
-            without revealing the signature or either key. A wallet owner can delegate that signature.
+            A common Bitcoin address contains a fingerprint of a public key. QuietProof checks that the wallet signature answers your exact request and that the matching public key has this fingerprint. You can verify the proof without seeing the signature or the key.
           </p>
         </aside>
       </div>
@@ -40,7 +38,7 @@
 
         <p>
           A treasurer can sign a request in a hardware wallet and give the signature to a colleague.
-          The colleague can make a Proof of Signature Custody (PoSC) without the spending key.
+          The colleague can use that signature to make the proof. The spending key stays in the wallet.
           The verifier learns that the signature was valid for this request.
         </p>
         <div
@@ -53,7 +51,7 @@
             <caption>Observed end-to-end native API performance</caption>
             <thead>
               <tr>
-                <th scope="col">Relation · 1 claim / 1 key</th>
+                <th scope="col">Measured example</th>
                 <th scope="col">Prove</th>
                 <th scope="col">Verify</th>
                 <th scope="col">Request .qpr</th>
@@ -63,7 +61,7 @@
             </thead>
             <tbody>
               <tr>
-                <th scope="row">PoSC · signature custody</th>
+                <th scope="row">1 P2WPKH output, 1 key</th>
                 <td>42.163 s</td>
                 <td>32.585 s</td>
                 <td>228 B</td>
@@ -126,9 +124,7 @@
           <h3 id="workload-fit-title">Why this is not transaction-pace technology</h3>
           <div>
             <p>
-              <strong>Current cost follows distinct keys.</strong> Each key adds an elliptic-curve,
-              SHA-256, and RIPEMD-160 relation. More claims are comparatively cheap only when they
-              share one key hash across P2WPKH/P2PKH kinds.
+              One proof can cover up to 16 outputs that share a key fingerprint. If the outputs use different keys, each key needs its own request and proof.
             </p>
             <p>
               <strong>Use it at discrete decision points.</strong> A custody review, OTC
@@ -144,15 +140,14 @@
         <div class="quietproof-section-heading quietproof-section-heading--wide">
           <h2 id="jobs-title">Useful before anyone moves money</h2>
           <p>
-            The proof creates an off-chain preflight step: review signature custody first, then decide
-            whether a transaction, contract, audit, or protocol session should begin.
+            A broker can check a proof before arranging settlement. An auditor can check one while the bitcoin stays in the same wallet.
           </p>
         </div>
         <div class="quietproof-job-list">
           <article>
             <p class="quietproof-job-list__context">Custody & audit</p>
             <h3>Answer a fresh auditor challenge</h3>
-            <p>Demonstrate request-bound signature custody for disclosed outputs without exposing their public keys.</p>
+            <p>Answer the auditor’s request about specific coins while keeping the signature and public key private.</p>
           </article>
           <article>
             <p class="quietproof-job-list__context">Deals & credit</p>
@@ -183,7 +178,7 @@
           </li>
           <li>
             <span>2</span>
-            <div><h3>Prove</h3><p>The holder creates the proof locally. Secret keys never enter the request or proof.</p></div>
+            <div><h3>Prove</h3><p>The prover uses the wallet signature locally. The signature and spending key stay out of the proof.</p></div>
           </li>
           <li>
             <span>3</span>

@@ -44,11 +44,11 @@ void RequestState::Open(const std::optional<std::filesystem::path>& path) {
 
 const char* RequestState::Message() const {
   switch (error) {
-    case RequestError::None: return loaded ? "Request loaded. Review its proof mode and exact context." : "No request loaded. Choose a request file.";
+    case RequestError::None: return loaded ? "Request loaded. Review the coins, signing procedure and request details." : "No request loaded. Choose a request file.";
     case RequestError::Unreadable: return "Cannot read this file. Check the path and read permissions, then try again.";
     case RequestError::TooLarge: return "File exceeds the 4096-byte request limit. Ask the verifier for a request file.";
     case RequestError::ProofFile: return "This is a proof file, not a request. Open the original request supplied by your verifier.";
-    case RequestError::Unsupported: return "Unsupported request. Choose a v4 signature-custody request.";
+    case RequestError::Unsupported: return "Unsupported request. Choose a v4 request.";
     case RequestError::Malformed: return "Invalid or incomplete request. Obtain the complete original request and try again.";
   }
   return "Cannot load request.";

@@ -49,7 +49,7 @@ For a nondefault node:
 build/quietproof utxos --network signet --address tb1q... \
   --rpc-datadir /srv/bitcoin --rpc-url http://127.0.0.1:38333/
 build/quietproof challenge create --network signet --address tb1q... \
-  --verifier example.org --purpose proof-of-funds --message 'Proof of control' \
+  --verifier example.org --purpose proof-of-funds --message 'Signet audit' \
   --output request.qpr --rpc-cookie /private/node.cookie \
   --rpc-url 'http://[::1]:38333/'
 ```
@@ -102,7 +102,7 @@ Wallet mode avoids the full-set scan:
 build/quietproof utxos --network signet --address tb1q... --rpc-wallet watch
 build/quietproof challenge create --network signet --address tb1q... \
   --rpc-wallet watch --verifier example.org --purpose proof-of-funds \
-  --message 'Proof of control' --output request.qpr
+  --message 'Signet audit' --output request.qpr
 ```
 
 The wallet must already be loaded, track the address and have completed any

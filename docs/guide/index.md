@@ -31,7 +31,7 @@ are available separately. Please contact us for further information.
 
 ## Build and try the CLI
 
-[Native signature custody](/guide/signature-possession) covers the PoSC build,
+[Signing and proving with the CLI](/guide/signature-possession) covers building the native tools,
 wallet signing or external signature import, private receipts and exact-request verification.
 [Sparrow on signet](/guide/sparrow) follows actual Sparrow signing, private signature
 import and public-chain verification with a disposable wallet.

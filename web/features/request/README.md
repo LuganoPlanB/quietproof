@@ -6,7 +6,6 @@ canonical request bytes in the existing WASM worker. Public lookup uses the prov
 `setupProvider` entry and disposes it on input/network changes and unmount.
 Construction and editing perform no explorer fetch.
 
-The website uses signature custody throughout.
 `signing.mjs` derives the exact v4 application message from canonical request
 bytes and binds wallet instructions to the selected address/profile/network.
 `SigningInstructions.vue` offers exact-message and RPC-command copy actions,

@@ -7,7 +7,7 @@ bytes are not cryptographic proofs. Inspection must always return
 `verified: false`; real verification fixtures are qualified separately.
 
 `signature-p2pkh` (Bitcoin Signed Message), `signature-p2wpkh` (BIP322) and
-`signature-p2pkh-bip322` (explicit BIP322 Full alternative) use the sole v4 PoSC
+`signature-p2pkh-bip322` (explicit BIP322 Full alternative) use the v4
 request and metadata-only proof format. QWC3 options select mode, profile
 ID/version and signing kind explicitly. `signature.profiles` is the canonical
 library's QSC1 descriptor/default table, not another crypto implementation.
@@ -19,7 +19,7 @@ are generated into the build's `tests/wasm-real` by
 are retained there. Private native authorisation inputs are temporary and never
 served to either browser engine. Existing numbered fixture bytes are preserved.
 
-The native browser codec test compares the PoSC fixtures byte for byte. To regenerate them from a signature-enabled build, run
+The native browser codec test compares the wallet-signature fixtures byte for byte. To regenerate them from a signature-enabled build, run
 
 ```sh
 cmake --build build-native --target quietproof-browser-codec-test

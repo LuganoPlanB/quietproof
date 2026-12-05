@@ -93,7 +93,7 @@ void DrawNodeProbe(nk_context* context, ShellState& state, float width, float ac
   if (!state.node_probe.result) return;
   const auto& result = *state.node_probe.result;
   const auto& probe = result.probe;
-  Paragraph(context,"Node observations are informational. PoSC receipt proving uses no wallet RPC; accepting current funds is a separate verifier operation.",width);
+  Paragraph(context,"Node observations are informational. Making a proof from a receipt uses no wallet RPC. The verifier checks the coins separately.",width);
   ReviewText(context,std::string("Authentication: ")+(probe.authenticated ? "accepted" :
       result.error.code == proofs::BitcoinRpcErrorCode::kAuthentication ? "rejected; check node cookie" : "not established"),width);
   if (probe.version) ReviewText(context,"Node version: "+std::to_string(*probe.version),width);
@@ -162,7 +162,7 @@ void DrawRequestReview(nk_context* context, ShellState& state, float width, floa
   const auto& request = *state.request.loaded;
   const auto& statement = request.signature ? static_cast<const proofs::QuietProofStatementV1&>(*request.signature) : request.statement;
   const auto review = InspectRequest(request);
-  ReviewText(context,"Requested relation: signature custody (PoSC)",width);
+  ReviewText(context,"This request requires a valid wallet signature.",width);
   ReviewText(context,"Network: "+review.network,width);
   if (request.signature) {
     ReviewField(context,"Signing procedure",review.signing_profile_label,width);
@@ -343,7 +343,7 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
       ChangeView(state, state.view == View::Settings ? View::Request : View::Settings);
     }
     nk_layout_row_dynamic(context, subtitle_height, 1);
-    nk_label_colored(context, "Proof of signature custody", NK_TEXT_LEFT, p.soft_text);
+    nk_label_colored(context, "Wallet signature proof", NK_TEXT_LEFT, p.soft_text);
     nk_layout_row_dynamic(context, action_height, 3);
     if (Button(context,state,2,body->height > 25 && width < 600 ? "Input" : "Request",state.view == View::Request)) ChangeView(state,View::Request);
     if (Button(context,state,3,"Node",state.view == View::Node)) ChangeView(state,View::Node);
@@ -384,9 +384,9 @@ void DrawShell(nk_context* context, ShellState& state, int width, int height,
         const auto index=static_cast<int>(state.view);
         Heading(context,state.view == View::Request && state.chooser.open ? "Choose a file" : titles[index],heading,body);
         if (state.view == View::Request) {
-            Paragraph(context,"PoSC proves custody of a request-bound signature, which may be delegated. It does not prove private-key knowledge or exclusive funds control. Keep private .qpa receipts in native tools.",content_width);
+            Paragraph(context,"Anyone with the wallet signature can make a proof for this request. The proof cannot tell you who holds the spending key or who else can spend the coins. Keep private .qpa receipts in native tools.",content_width);
             if (!proofs::kQuietProofSignatureModeEnabled)
-              Paragraph(context,"Signature custody is unsupported in this build. No private-key fallback is performed.",content_width);
+              Paragraph(context,"This build cannot generate proofs.",content_width);
             if (state.request.loaded && state.request.loaded->signature) {
               const auto review = InspectRequest(*state.request.loaded);
               ReviewField(context,"Requested signing procedure (v4)",review.signing_profile_label,content_width);

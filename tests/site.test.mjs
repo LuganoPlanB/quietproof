@@ -60,7 +60,7 @@ test("the homepage gives a factual operating profile", () => {
   const home = read("docs/.vitepress/theme/components/HomePage.vue");
 
   assert.match(home, /Observed end-to-end native API performance/);
-  assert.match(home, /Proof of Signature Custody/);
+  assert.match(home, /wallet signature for the exact request/i);
   const metrics = JSON.parse(read('docs/public/benchmarks/relations-2026-11-02.json'));
   assert.equal(metrics.status, 'passed');
   assert.deepEqual(metrics.measurements.map(m => m.result.relation), ['PoSC']);

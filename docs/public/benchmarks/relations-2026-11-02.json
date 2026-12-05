@@ -114,6 +114,6 @@
     "sdk_archive_sha256": "031f524a792493422dcfd7bb659b6ff1d385f689a628e9e8af11b242ef7748fe",
     "command": "cmake --build build-native-signature --target quietproof-relation-benchmark --parallel 2"
   },
-  "fixture_note": "The measured PoSC request includes a 36-byte public snapshot binding.",
+  "fixture_note": "The measured request includes a 36-byte public snapshot binding.",
   "original_record": "https://github.com/LuganoPlanB/quietproof/blob/8c3a711e9556f9032632d57e2279b1beed489113/docs/public/benchmarks/relations-2026-11-02.json"
 }

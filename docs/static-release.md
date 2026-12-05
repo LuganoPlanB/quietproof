@@ -31,7 +31,7 @@ and artifact digests. Preserve the previous candidate before regenerating
 time-limited public proof fixtures. Run the real crypto suites serially and
 keep build concurrency bounded.
 
-Standard reactor/static/release settings enable PoSC. `quietproof-static` is
+Standard builds enable proof generation and verification. `quietproof-static` is
 the signature-enabled CI artifact. Public packaging
 contains no private receipts or wallet material.
 
@@ -134,7 +134,7 @@ data and is never an authoritative acceptance or global replay record.
 
 ## Retained limits
 
-The browser creates, proves and verifies mainnet and signet PoSC requests. Wallet signing and private keys stay in the wallet. It supplies no
+The browser creates requests, generates proofs and verifies them on mainnet and signet. Wallet signing and private keys stay in the wallet. It supplies no
 challenge/acceptance backend and no authenticated or atomic chain snapshot.
 See the [operator guide](guide/browser-tool.md) for exact supported scripts,
 policy choices, privacy and clocks/history boundaries.

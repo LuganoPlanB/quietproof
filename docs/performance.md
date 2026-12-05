@@ -8,7 +8,9 @@ On 2 November 2026, three native Release runs on an AMD Ryzen 7 PRO 8700GE (Linu
 
 Use a desktop with room for the proof, the browser and up to 2 GiB of WebAssembly linear memory. Run one operation at a time. Linear memory is only one part of total process memory. [Browser workflow and supported formats](./guide/browser-tool).
 
-### PoSC signature-possession measurements
+<span id="posc-signature-possession-measurements"></span>
+
+### Proof size and verification time
 
 These browser measurements were recorded on 1 November 2026.
 The [machine-readable measurement record](https://github.com/LuganoPlanB/quietproof/blob/8c3a711e9556f9032632d57e2279b1beed489113/docs/public/references/signature-resources-2026-11-01.json)
@@ -26,7 +28,7 @@ CRT/security guards and a 16 MiB initial/2 GiB maximum linear memory. Source has
 bind the accepted candidate `c3be863b643d32654728dc415ab3b44f6a5fe17e`;
 later packaging-only CMake changes have separately checked recipe equivalence.
 
-| Actual PoSC fixture | Claims / keys | Request `.qpr` bytes | Proof file `.qpf` bytes | Chromium 149.0.7827.55 first verify | WebKit 26.5 first verify |
+| Measured proof | Claims / keys | Request `.qpr` bytes | Proof file `.qpf` bytes | Chromium 149.0.7827.55 first verify | WebKit 26.5 first verify |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Signature P2PKH | 1 / 1 | 192 | 49,727,346 | 118.388s | 123.931s |
 | Signature P2WPKH | 1 / 1 | 192 | 49,727,698 | 118.364s | 123.623s |

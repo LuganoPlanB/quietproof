@@ -1,9 +1,6 @@
 # Native wallet prover on Linux
 
-The optional QuietProof Prover uses signature custody (PoSC). It reviews
-a public v4 `.qpr`, consumes an owner-only private `.qpa` receipt after explicit
-approval, and saves a locally verified public `.qpf`. Signature custody may be
-delegated; it does not prove private-key knowledge or exclusive funds control.
+The optional QuietProof Prover lets you review a public v4 request (`.qpr`). With your approval, it reads an owner-only private receipt (`.qpa`), makes the proof and verifies it locally before you save the public `.qpf`. The signer can give the receipt to someone else. The proof cannot establish who holds the spending key or who controls the funds.
 Use the CLI or [browser request tool](browser-tool.md) to create requests.
 Only native P2WPKH and compressed-key P2PKH outputs sharing one key hash are
 supported, at most 16 per request. Different keys need separate proofs.
@@ -44,17 +41,16 @@ WASI/browser builds remain separate and cannot enable this native GUI.
 
 Obtain the exact request and its receipt through native
 [`signing-material` / `import-signature` or `authorize`](signature-possession.md).
-Open the public request, keep **PoSC (default)** selected, and review its network,
+Open the public request and review its network,
 verifier, purpose, expiry, amounts and outpoints. Check the signing kind and profile against your
-retained request. P2PKH uses Bitcoin Signed Message; P2WPKH to BIP322.
+retained request. P2PKH defaults to Bitcoin Signed Message and P2WPKH to BIP322.
 The request fixes that selection, and old v3 artifacts require reissuance. Enter the receipt's absolute
 path and choose **Prove with receipt**. The file must be regular, owned by the
 current user, with no group/other permissions. This worker makes no wallet RPC
 calls and never unlocks a wallet or exports a key. Missing or incompatible
-receipts fail without switching modes.
+receipts cannot produce a proof.
 
-Keep private receipts in native tools; only public `.qpr` and `.qpf` belong in
-browser uploads.
+Keep the private receipt in the native tools. A browser verifier needs only the public `.qpf` and its own copy of the `.qpr`.
 
 ## Save and independently verify
 

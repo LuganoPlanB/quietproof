@@ -39,7 +39,7 @@ for (const [engine, browserType] of engines) {
           // Old bookmarks still resolve to the renamed tool, including site subpaths.
           await page.goto(origin + '/tool');
           await page.waitForURL(origin + '/request');
-          const mode = page.getByLabel('Proof mode', { exact: true });
+          const mode = page.getByLabel('What the proof checks', { exact: true });
           assert.equal(await mode.inputValue(), 'signature-possession');
           assert.equal(await mode.locator('option[value="key-knowledge"]').count(), 0);
           assert.equal(calls.length, 0);

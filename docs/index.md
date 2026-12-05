@@ -1,7 +1,7 @@
 ---
 layout: page
 title: QuietProof
-description: Prove you control bitcoin without revealing your public key.
+description: Prove you have a wallet signature for a specific request while keeping the signature and public key private.
 sidebar: false
 aside: false
 lastUpdated: false

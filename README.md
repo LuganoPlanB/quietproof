@@ -1,6 +1,6 @@
 # QuietProof
 
-QuietProof lets you answer a request about specific bitcoin without moving it or sharing your wallet signature. The proof shows that whoever generated it had a valid signature for the exact request and the Bitcoin key fingerprint it names. We call this **Proof of Signature Custody (PoSC)**.
+QuietProof lets you answer a request about specific bitcoin without moving it or sharing your wallet signature. The proof shows that whoever generated it had a valid signature for the exact request and the Bitcoin key fingerprint it names.
 
 The signer can give the signature to a colleague to generate the proof. Neither the signer’s identity nor exclusive access to the spending key follows from a valid proof. The verifier sees the named outputs and amounts and checks them independently against Bitcoin.
 
@@ -8,7 +8,7 @@ Use one request for up to 16 outputs sharing one compressed public-key hash. Sup
 
 ## Browser request, prove and verify
 
-The static website offers all three steps for PoSC on mainnet and signet. Retain the original `.qpr`, sign its exact message in your wallet, then open the request and paste the wallet signature on the browser proving page. Return the resulting public `.qpf` to the verifier. Only request discovery and optional chain observations contact the explorer. See the [browser guide](docs/guide/browser-tool.md) for supported signing formats and memory requirements.
+The static website lets you create a request, make a proof and verify it on mainnet and signet. The verifier keeps the original `.qpr` and sends a copy. The signer opens that copy on the proving page, signs the displayed message in their wallet, and pastes the signature back into the page. Only the resulting `.qpf` goes back to the verifier. Only request discovery and optional chain observations contact the explorer. See the [browser guide](docs/guide/browser-tool.md) for supported signing formats and memory requirements.
 
 Chromium/WebKit desktop qualification, substantial memory requirements, clock/
 history/privacy limits and unsupported Firefox/mobile claims are documented in
@@ -38,7 +38,7 @@ Create a request with `challenge create`. Homogeneous claims infer their signing
 kind; mixed claims require `--signing-kind p2wpkh` (or `p2pkh`). The selected kind must occur among
 the claims and actually be available in the signing wallet. Review the audience,
 purpose, network, total satoshis and expiry displayed before authorisation.
-PoSC uses v4 only: P2PKH defaults to `bitcoin-message-ecdsa-v1`, P2WPKH to
+Requests use the v4 format. P2PKH defaults to `bitcoin-message-ecdsa-v1`, P2WPKH to
 `bip322-ecdsa-v1`. Mixed-kind claims also require an explicit profile. P2PKH
 may explicitly request `--signing-profile bip322-ecdsa-v1` with Full transport.
 Reissue rejected v3 requests and their signatures/receipts/proofs. Profiles and
@@ -81,9 +81,8 @@ exclusive control, reserved funds or signing time. Current-funds acceptance stil
 requires expected-request, chain-state and replay policy; creating a proof alone
 does not establish that acceptance.
 
-Native CLI `inspect` does not support PoSC requests/proofs; the browser's
-bounded metadata inspection is a separate capability. The dedicated browser prover accepts the wallet signature locally. Wallet RPC and private receipt files are native interfaces. See [state trust and privacy](docs/security.md) and
-[measured signature resources](docs/performance.md#posc-signature-possession-measurements).
+Run `quietproof inspect FILE` to read the public metadata in a v4 request or proof. Inspection leaves `proof_verified` false. Use `verify` to check the proof. The dedicated browser prover accepts the wallet signature locally. Wallet RPC and private receipt files are native interfaces. See [state trust and privacy](docs/security.md) and
+[measured signature resources](docs/performance.md#proof-size-and-verification-time).
 
 ## Further reading
 

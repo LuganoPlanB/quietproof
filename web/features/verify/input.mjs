@@ -114,7 +114,7 @@ export function setupProofInput({ wasmUrl = '/wasm/quietproof.wasm', fetch: fetc
       const result = await call('inspectProofInput', { bytes, policy }, transfer); check();
       if (result.metadata?.verified !== false) throw new Error('Invalid inspection response.');
       if (result.metadata.proofMode !== selected.proofMode)
-        throw new Error('Proof mode does not match the explicitly selected mode. Choose the matching mode and independent request.');
+        throw new Error('This proof format is unsupported. Ask for a v4 proof and check it against the original request.');
       return { metadata: result.metadata, capabilities: ready.capabilities, binding: result.binding, cryptography: 'not_checked', explorer: 'unavailable' };
     } catch (error) {
       if (controller.signal.aborted) throw aborted(controller.signal.reason);

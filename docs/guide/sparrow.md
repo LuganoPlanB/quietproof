@@ -1,6 +1,6 @@
 ---
 title: Sparrow to QuietProof on signet
-description: Sign an exact request with disposable Sparrow keys, import a private receipt, and verify a public PoSC proof.
+description: Sign an exact request with disposable Sparrow keys, import a private receipt, and verify the public proof.
 ---
 
 # Sparrow to QuietProof on signet
@@ -14,14 +14,14 @@ the canonical 88-byte message below has no boundary whitespace to trim.
 See [official Sparrow documentation](https://sparrowwallet.com/docs/) for wallet
 installation and ordinary wallet use.
 
-Both supported signing procedures use the single **v4** PoSC format. Old v3
+Both supported signing procedures use the **v4** request format. Old v3
 requests, signatures, receipts and proofs must be replaced with a fresh v4
 exchange; importing them never upgrades them. P2WPKH defaults to
 `bip322-ecdsa-v1`; compressed P2PKH defaults to
 `bitcoin-message-ecdsa-v1`. The request fixes the procedure before signing.
 For stock Core signing, see [the Core companion](./core-signing).
 
-PoSC proves custody of a request-bound signature, including delegated custody.
+Anyone who has the wallet signature can make a proof for that request.
 It does not prove private-key knowledge, exclusive control or signing time.
 
 ## Prepare an isolated wallet
@@ -89,7 +89,7 @@ The verifier chooses audience, purpose, claims and lifetime, retains its origina
 `issued.qpr` independently, and sends the prover a copy. These local directories
 model that handoff; across machines transfer only the intended public copy.
 Review the request's context, address, amounts, nonce and expiry against trusted
-issuance records. Native CLI `inspect` does not inspect PoSC requests/proofs.
+issuance records. Use `quietproof inspect FILE` to read a v4 request or proof. Inspection alone does not verify it.
 
 ```sh
 "$QP" challenge create --network signet --address "$ADDRESS" \
@@ -137,7 +137,7 @@ claims require explicit signing kind and profile selection.
 Receipt proving needs no wallet or RPC access and also works in an RPC-disabled
 build. Keep signatures and `.qpa` receipts mode **0600**, outside Git and the
 browser: a receipt holder can delegate/re-prove this request. There is no key
-export fallback. Only public requests/proofs belong in a browser handoff.
+export fallback. Give the verifier only the public request and proof. Keep the receipt private.
 
 Alternatively import a private raw file with `--signature-format bitcoin-message`
 for the P2PKH default, or `--signature-format bip322-simple` for P2WPKH. Raw input
@@ -162,7 +162,7 @@ your owned disposable wallet/signature/receipt copies when no longer needed.
 ## Observed compatibility
 
 Measured 2026-11-08 with Sparrow Server 2.5.6, bundled Drongo
-`13059ebc2979640b30bc1534b4584e2191578672`, stock Core 32.1 and PoSC v4:
+`13059ebc2979640b30bc1534b4584e2191578672`, stock Core 32.1 and v4 requests:
 
 | Address / profile | Wallet and transport exercised | Import / proof result |
 | --- | --- | --- |
@@ -172,7 +172,7 @@ Measured 2026-11-08 with Sparrow Server 2.5.6, bundled Drongo
 | Compressed P2PKH / explicit BIP322 | Core fixed Full transaction adapter | Authorization/import qualified; no fourth public-chain proof |
 | P2WPKH / BIP322 Full | Fixed-profile native fixtures | Parser/proof tests; no Sparrow Full production claim |
 | P2PKH / BIP322 Simple; P2WPKH / compact message | Incompatible tuples | Rejected; no automatic fallback |
-| Uncompressed P2PKH, Taproot, multisig or unknown profiles | Outside the supported relation | No PoSC support; Sparrow Schnorr production is not a PoSC proof |
+| Uncompressed P2PKH, Taproot, multisig or unknown profiles | Outside the supported relation | QuietProof cannot use these signatures, including Schnorr signatures from Sparrow |
 
 The three public proofs returned `valid_current` during the retained
 19:05–19:11 UTC run, with independent root verification at 19:18–19:20 UTC.

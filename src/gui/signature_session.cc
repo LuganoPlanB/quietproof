@@ -47,7 +47,7 @@ WalletSessionResult RunSignatureSession(const SignatureJob& job,
     if (canceled()) { result.status = WalletSessionStatus::Canceled; return false; }
     if (!job.request || !job.request->signature ||
         RequestWindowAt(*job.request,clock()) != RequestWindow::Valid) {
-      fail("A valid v4 signature-custody request is required"); return false;
+      fail("A valid v4 request is required"); return false;
     }
     return true;
   };
@@ -58,7 +58,7 @@ WalletSessionResult RunSignatureSession(const SignatureJob& job,
   };
   try {
     if (!current()) return result;
-    if (!proofs::kQuietProofSignatureModeEnabled) { fail("Signature custody is unsupported in this build; no private-key fallback is performed"); return result; }
+    if (!proofs::kQuietProofSignatureModeEnabled) { fail("This build cannot generate proofs"); return result; }
     emit(ProofStage::Validation);
     PrivateReceipt receipt;
     if (!ReadReceipt(job.receipt_path,receipt)) {

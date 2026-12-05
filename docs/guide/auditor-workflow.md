@@ -5,9 +5,7 @@ description: A bounded custody-attestation workflow using fresh QuietProof chall
 
 # Auditor workflow
 
-The default workflow demonstrates signature custody for disclosed native P2WPKH
-or compressed-key P2PKH outputs. A signature may be delegated for the same request;
-it does not prove private-key knowledge or exclusive control. Solvency also depends on liabilities and complete accounting.
+An auditor asks for a proof about specific native P2WPKH or compressed-key P2PKH outputs. A valid proof shows that whoever made it had the wallet signature for the auditor’s exact request. The signer may have passed that signature to a colleague, so the proof alone cannot establish who holds the spending key or has exclusive control. Solvency also depends on liabilities and complete accounting.
 The [browser handoff](./browser-tool) and native Core-backed verifier have
 different chain-evidence and replay boundaries; choose one explicitly.
 

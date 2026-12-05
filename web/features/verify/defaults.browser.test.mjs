@@ -29,7 +29,7 @@ for (const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n
           if (screenshots) { await mkdir(screenshots,{recursive:true}); await page.screenshot({path:resolve(screenshots,`${name}-${width}x${height}-${scale}-${state}.png`),fullPage:true}); }
         }
         await page.goto(origin+'/request');
-        const requestMode=page.getByLabel('Proof mode',{exact:true});
+        const requestMode=page.getByLabel('What the proof checks',{exact:true});
         await requestMode.waitFor(); assert.equal(await requestMode.inputValue(),'signature-possession');
         assert.equal(explorerCalls,0,'capability probing makes no explorer request');
         await page.getByLabel('Bitcoin addresses').fill(fixtures.mainnet.p2wpkh);
@@ -45,12 +45,12 @@ for (const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n
         if (process.env.QUIETPROOF_SIGNATURE_MODE !== '0') {
           await page.getByRole('button',{name:'Create request',exact:true}).click();
           await page.getByRole('region',{name:'Canonical request preview'}).waitFor();
-          assert.match(await page.locator('.quietproof-preview').innerText(),/Signature possession/);
+          assert.match(await page.locator('.quietproof-preview').innerText(),/wallet signature for this request/i);
           await capture('default-request');
         }
         assert.equal(await requestMode.locator('option[value="key-knowledge"]').count(),0);
         await page.goto(origin+'/verify');
-        const proofMode=page.getByLabel('Proof mode (chosen independently)',{exact:true});
+        const proofMode=page.getByLabel('What the proof checks',{exact:true});
         await proofMode.waitFor(); assert.equal(await proofMode.inputValue(),'signature-possession');
         assert.equal(await page.getByLabel('Expected policy source').inputValue(),'request');
         const proof=page.getByLabel('Proof file (.qpf)',{exact:true});
@@ -71,7 +71,7 @@ for (const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n
         await proof.setInputFiles({name:'legacy.qpf',mimeType:'application/octet-stream',buffer:legacy});
         await page.getByLabel('Expected request file (.qpr)',{exact:true}).setInputFiles({name:'expected.qpr',mimeType:'application/octet-stream',buffer:expected});
         await page.getByRole('button',{name:'Inspect proof and policy',exact:true}).click();
-        await page.getByRole('alert').filter({hasText:process.env.QUIETPROOF_SIGNATURE_MODE === '0' ? /unavailable|unsupported/i : 'Proof mode does not match'}).waitFor();
+        await page.getByRole('alert').filter({hasText:process.env.QUIETPROOF_SIGNATURE_MODE === '0' ? /unavailable|unsupported/i : 'Cannot decode this proof'}).waitFor();
         assert.equal(await proofMode.inputValue(),'signature-possession','legacy input cannot enable PoKC');
         await capture('legacy-disabled'); await page.close();
       }
