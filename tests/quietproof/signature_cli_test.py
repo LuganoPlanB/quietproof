@@ -170,8 +170,10 @@ def main():
             output.unlink()
             help_result = run(['--help'])
             require(all(s in help_result.stdout for s in (b'private authorisation capability', b'delegate', b'.qpf is public', b'signing time')), 'help claim/delegation wording')
-            require(b'defaults to signature-possession' in help_result.stdout and
-                    b'--proof-mode key-knowledge' not in help_result.stdout, 'incorrect proof-mode help')
+            require(b'valid wallet signature for the exact request' in help_result.stdout,
+                    'help must explain what the wallet signature proves')
+            require(b'--proof-mode key-knowledge' not in help_result.stdout,
+                    'help must not advertise the retired proof mode')
             saved = copy.deepcopy(base)
             for kind in (0, 1):
                 homogeneous = copy.deepcopy(saved)
